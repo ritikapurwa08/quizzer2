@@ -10,7 +10,7 @@ import {
   HydratedQuestion,
 } from "@/lib/questionPool";
 import { MASTER_TOPICS_LIST } from "@/lib/pool/masterTopics";
-import { DATA_PATHS } from "@/lib/dataPaths";
+import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
 
 export const dynamic = "force-dynamic";
 
@@ -139,57 +139,8 @@ export async function PUT(request: NextRequest) {
 
     // Find the authoritative question to determine its file location
     const existing = getAuthoritativeQuestion(questionId);
-    let targetFilePath: string | null = null;
-    let masterTopicId = updates.masterTopicId || existing?.masterTopicId || existing?.topicId;
-
-    if (masterTopicId && Number(masterTopicId) >= 1 && Number(masterTopicId) <= 55) {
-      const num = Number(masterTopicId);
-      const filename = `topic_${String(num).padStart(2, "0")}.json`;
-      const candidate = path.join(DATA_PATHS.gkTopicsDir, filename);
-      if (fs.existsSync(candidate)) {
-        targetFilePath = candidate;
-      }
-    } else if (masterTopicId && Number(masterTopicId) >= 56) {
-      const engDir = DATA_PATHS.englishTopicsDir;
-      if (fs.existsSync(engDir)) {
-        const files = fs.readdirSync(engDir).filter((f) => f.endsWith(".json"));
-        const pad = String(masterTopicId).padStart(2, "0");
-        const match = files.find((f) => f.startsWith(pad));
-        if (match) {
-          targetFilePath = path.join(engDir, match);
-        }
-      }
-    }
-
-    // Fallback: search all 55 GK topic files for this question ID
-    if (!targetFilePath && fs.existsSync(DATA_PATHS.gkTopicsDir)) {
-      const files = fs.readdirSync(DATA_PATHS.gkTopicsDir).filter((f) => f.endsWith(".json"));
-      for (const f of files) {
-        const p = path.join(DATA_PATHS.gkTopicsDir, f);
-        try {
-          const raw = fs.readFileSync(p, "utf-8");
-          if (raw.includes(`"${questionId}"`)) {
-            targetFilePath = p;
-            break;
-          }
-        } catch {}
-      }
-    }
-
-    // Fallback: search English topic files
-    if (!targetFilePath && fs.existsSync(DATA_PATHS.englishTopicsDir)) {
-      const files = fs.readdirSync(DATA_PATHS.englishTopicsDir).filter((f) => f.endsWith(".json"));
-      for (const f of files) {
-        const p = path.join(DATA_PATHS.englishTopicsDir, f);
-        try {
-          const raw = fs.readFileSync(p, "utf-8");
-          if (raw.includes(`"${questionId}"`)) {
-            targetFilePath = p;
-            break;
-          }
-        } catch {}
-      }
-    }
+    const masterTopicId = updates.masterTopicId || existing?.masterTopicId || existing?.topicId;
+    const targetFilePath = resolveTopicFilePath({ masterTopicId, questionId });
 
     if (!targetFilePath || !fs.existsSync(/*turbopackIgnore: true*/ targetFilePath)) {
       return NextResponse.json(

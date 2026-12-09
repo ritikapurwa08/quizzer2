@@ -158,6 +158,12 @@ export const MASTER_TOPICS_LIST: MasterTopicInfo[] = [
   { id: 86, nameHindi: "भाषाई रूपों का शिक्षण: गद्य, पद्य, व्याकरण व रचना", nameEnglish: "Teaching of Language Forms", subjectHindi: "English (Paper-II)", subjectName: "English (Paper-II)" },
   { id: 87, nameHindi: "अंग्रेजी शिक्षण के दृष्टिकोण एवं विधियाँ (ELT Methods)", nameEnglish: "Approaches and Methods of ELT", subjectHindi: "English (Paper-II)", subjectName: "English (Paper-II)" },
   { id: 88, nameHindi: "अंग्रेजी भाषा में मूल्यांकन एवं परीक्षण (Evaluation & Testing)", nameEnglish: "Evaluation in English Language", subjectHindi: "English (Paper-II)", subjectName: "English (Paper-II)" },
+
+  // F. भारत का भूगोल (Indian Geography: 101-104)
+  { id: 101, nameHindi: "36. भारत: भौतिक विशेषताएं एवं जलवायुतंत्र (मानसून)", nameEnglish: "India: Physical Features and Climate System (Monsoon)", subjectHindi: "भारत का भूगोल", subjectName: "Indian Geography" },
+  { id: 102, nameHindi: "37. भारत: अपवाह तंत्र (नदियाँ)", nameEnglish: "India: Drainage System (Rivers)", subjectHindi: "भारत का भूगोल", subjectName: "Indian Geography" },
+  { id: 103, nameHindi: "38. भारत: प्राकृतिक वनस्पति, जैव विविधता व ऊर्जा संसाधन", nameEnglish: "India: Natural Vegetation, Biodiversity and Energy Resources", subjectHindi: "भारत का भूगोल", subjectName: "Indian Geography" },
+  { id: 104, nameHindi: "भारत का भूगोल: कृषि, खनिज, उद्योग, परिवहन व जनसंख्या", nameEnglish: "Indian Geography Bonus (Agriculture, Minerals, Industries, Transport & Census)", subjectHindi: "भारत का भूगोल", subjectName: "Indian Geography" },
 ];
 
 export function getTopicById(id: number): MasterTopicInfo | undefined {

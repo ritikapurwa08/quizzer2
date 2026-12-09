@@ -87,7 +87,7 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
       return MASTER_TOPICS_LIST.filter((t) => t.id <= 47);
     }
     if (scope === "english") {
-      return MASTER_TOPICS_LIST.filter((t) => t.id >= 48);
+      return MASTER_TOPICS_LIST.filter((t) => t.id >= 56 && t.id <= 88);
     }
     return MASTER_TOPICS_LIST;
   }, [scope]);

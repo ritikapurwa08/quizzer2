@@ -15,7 +15,9 @@ export async function GET(
     }
 
     const resolvedId = MARATHON_SLUG_MAP[testSetId] || testSetId;
-    const set = getHydratedPublishedSet(resolvedId);
+    const { searchParams } = new URL(request.url);
+    const fallbackName = searchParams.get("name")?.trim() || undefined;
+    const set = getHydratedPublishedSet(resolvedId, fallbackName);
 
     if (!set) {
       return NextResponse.json({ success: false, error: "Set not found in published pool" }, { status: 404 });

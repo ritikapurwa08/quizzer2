@@ -44,6 +44,16 @@ export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: strin
     for (const item of historyResult?.page ?? []) {
       if (item?.testSetId) set.add(String(item.testSetId));
     }
+    if (typeof window !== "undefined") {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("quiz_local_result_")) {
+            set.add(k.replace("quiz_local_result_", ""));
+          }
+        }
+      } catch {}
+    }
     return set;
   }, [completedIds, historyResult?.page]);
 
@@ -71,27 +81,33 @@ export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: strin
     const map = new Map<string, any>();
     const seenNames = new Set<string>();
 
-    const activeLocal = (localTopicSets || []).filter((s) => s.status !== "archived" && !s.isArchived);
-    for (const s of activeLocal) {
-      const id = s._id || s.id;
+    const localByName = new Map<string, any>();
+    for (const s of localTopicSets) {
       const cleanName = (s.name || "").replace(/\s+/g, " ").trim().toLowerCase();
-      if (!map.has(id) && (!cleanName || !seenNames.has(cleanName))) {
-        map.set(id, { ...s, _id: id });
-        if (cleanName) seenNames.add(cleanName);
-      }
+      if (cleanName) localByName.set(cleanName, s);
     }
 
     const activeConvex = (testSets || []).filter((s) => !s.isArchived);
     for (const s of activeConvex) {
       const id = s._id;
       const cleanName = (s.name || "").replace(/\s+/g, " ").trim().toLowerCase();
-      const localMeta = localMap.get(id);
+      const localMeta = localMap.get(id) || (cleanName ? localByName.get(cleanName) : undefined);
       if (!map.has(id) && (!cleanName || !seenNames.has(cleanName))) {
         map.set(id, {
           ...s,
           subTopicId: s.subTopicId || localMeta?.subTopicId,
           subTopic: s.subTopic || localMeta?.subTopic,
         });
+        if (cleanName) seenNames.add(cleanName);
+      }
+    }
+
+    const activeLocal = (localTopicSets || []).filter((s) => s.status !== "archived" && !s.isArchived);
+    for (const s of activeLocal) {
+      const id = s._id || s.id;
+      const cleanName = (s.name || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (!map.has(id) && (!cleanName || !seenNames.has(cleanName))) {
+        map.set(id, { ...s, _id: id });
         if (cleanName) seenNames.add(cleanName);
       }
     }

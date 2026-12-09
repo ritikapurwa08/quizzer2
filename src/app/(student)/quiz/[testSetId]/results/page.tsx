@@ -39,18 +39,35 @@ export default function ResultsPage() {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
   const [localSetQuestions, setLocalSetQuestions] = useState<any[]>([]);
   const [localSetMeta, setLocalSetMeta] = useState<any>(null);
+  const [localResultData, setLocalResultData] = useState<any>(null);
   const [isLoadingLocalQuestions, setIsLoadingLocalQuestions] = useState<boolean>(true);
   const [isDiscarding, setIsDiscarding] = useState<boolean>(false);
   const { showToast } = useToast();
 
   // ── Data queries — guarded with "skip" when id is not yet available ──
-  const data = useQuery(
+  const remoteData = useQuery(
     api.attempts.latestSubmittedForTestSet,
     id ? { testSetId: id } : "skip"
   );
   const toggleBookmark = useMutation(api.bookmarks.toggle);
   const removeZeroScoreAttempts = useMutation(api.attempts.removeZeroScoreAttempts);
   const currentSet = useQuery(api.testSets.get, id ? { id } : "skip");
+
+  useEffect(() => {
+    if (!id || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(`quiz_local_result_${String(id)}`);
+      if (raw) {
+        setLocalResultData(JSON.parse(raw));
+      } else {
+        setLocalResultData(null);
+      }
+    } catch {
+      setLocalResultData(null);
+    }
+  }, [id]);
+
+  const data = remoteData?.attempt ? remoteData : localResultData ?? remoteData;
 
   const effectiveSet = currentSet || localSetMeta;
   const topicId = currentSet?.topicId || localSetMeta?.topicId;
@@ -118,7 +135,8 @@ export default function ResultsPage() {
     let isMounted = true;
     if (id) {
       setIsLoadingLocalQuestions(true);
-      fetch(`/api/sets/${id}`)
+      const querySuffix = currentSet?.name ? `?name=${encodeURIComponent(currentSet.name)}` : "";
+      fetch(`/api/sets/${id}${querySuffix}`)
         .then((res) => res.json())
         .then((json) => {
           if (!isMounted) return;
@@ -135,9 +153,9 @@ export default function ResultsPage() {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, currentSet?.name]);
 
-  const resolvedQuestions =
+  const resolvedQuestions: any[] =
     data?.questions && data.questions.length > 0
       ? data.questions
       : localSetQuestions;
@@ -301,7 +319,7 @@ export default function ResultsPage() {
 
   // ── Loading state ──
   if (
-    data === undefined ||
+    (remoteData === undefined && !localResultData) ||
     (currentSet === undefined && !localSetMeta) ||
     ((!data?.questions || data.questions.length === 0) && localSetQuestions.length === 0 && isLoadingLocalQuestions)
   ) {
@@ -401,6 +419,14 @@ export default function ResultsPage() {
 
   const handleDiscardAttempt = async () => {
     if (!attempt?._id) return;
+    if (String(attempt._id).startsWith("local_")) {
+      try {
+        localStorage.removeItem(`quiz_local_result_${String(id)}`);
+      } catch {}
+      showToast("0-score attempt removed!", "success");
+      router.push(`/quiz/${id}?retake=true`);
+      return;
+    }
     try {
       setIsDiscarding(true);
       await removeZeroScoreAttempts({ attemptId: attempt._id });

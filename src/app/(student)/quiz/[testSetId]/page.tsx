@@ -53,7 +53,7 @@ export default function QuizPage() {
     resume,
     submit,
     isLoading,
-  } = useQuizSession(id);
+  } = useQuizSession(id, testSet?.name);
 
   const { showToast } = useToast();
 

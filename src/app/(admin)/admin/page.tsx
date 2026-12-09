@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Card } from "@/components/ui/card";
-import { BookOpen, Layers, FileText, HelpCircle, Upload, ArrowRight, GitCompare, Pencil } from "lucide-react";
+import { BookOpen, Layers, FileText, HelpCircle, Upload, ArrowRight, Pencil } from "lucide-react";
+import { SyncIndianGeoCard } from "@/components/admin/SyncIndianGeoCard";
 
 export default function AdminOverviewPage() {
   const subjects = useQuery(api.subjects.list);
@@ -72,6 +73,8 @@ export default function AdminOverviewPage() {
           </div>
         </Card>
       </Link>
+
+      <SyncIndianGeoCard />
 
       {/* Management Sections */}
       <div className="space-y-2.5">

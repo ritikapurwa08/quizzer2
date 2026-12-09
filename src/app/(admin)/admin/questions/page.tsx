@@ -59,6 +59,7 @@ const SUBJECT_OPTIONS = [
   { value: "राजस्थान कला एवं संस्कृति", label: "राजस्थान कला एवं संस्कृति (15 Topics)" },
   { value: "राजस्थान राजव्यवस्था एवं प्रशासन", label: "राजस्थान राजव्यवस्था एवं प्रशासन (15 Topics)" },
   { value: "English", label: "English (Paper-II)" },
+  { value: "भारत का भूगोल", label: "भारत का भूगोल (Indian Geography)" },
 ];
 
 const QUESTION_TYPE_OPTIONS = [

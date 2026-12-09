@@ -3,6 +3,28 @@ import fs from "fs";
 import path from "path";
 import { DATA_PATHS } from "@/lib/dataPaths";
 import { invalidateQuestionPoolCache, getPublishedManifests } from "@/lib/questionPool";
+import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
+
+const LETTERS = ["A", "B", "C", "D", "E", "F"];
+
+function normalizeAnswerPair(rawAnswer: unknown): { answer: string; correctAnswer: string; answerIndex: number } | null {
+  const val = String(rawAnswer ?? "").trim().toUpperCase();
+  if (!val) return null;
+  const optMatch = val.match(/^OPT(\d+)$/);
+  if (optMatch) {
+    const idx = Math.max(0, parseInt(optMatch[1], 10) - 1);
+    return { answer: LETTERS[idx] || "A", correctAnswer: `opt${idx + 1}`, answerIndex: idx };
+  }
+  const letterIdx = LETTERS.indexOf(val);
+  if (letterIdx >= 0) {
+    return { answer: LETTERS[letterIdx], correctAnswer: `opt${letterIdx + 1}`, answerIndex: letterIdx };
+  }
+  if (/^[1-6]$/.test(val)) {
+    const idx = parseInt(val, 10) - 1;
+    return { answer: LETTERS[idx] || "A", correctAnswer: `opt${idx + 1}`, answerIndex: idx };
+  }
+  return null;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -64,14 +86,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const topicFilePath = path.join(
-      DATA_PATHS.gkTopicsDir,
-      `topic_${String(targetTopicId).padStart(2, "0")}.json`
-    );
+    const firstQid = refixedQuestions[0]?.id || refixedQuestions[0]?._id;
+    const topicFilePath = resolveTopicFilePath({
+      masterTopicId: targetTopicId,
+      questionId: firstQid ? String(firstQid) : undefined,
+    });
 
-    if (!fs.existsSync(topicFilePath)) {
+    if (!topicFilePath || !fs.existsSync(topicFilePath)) {
+      const expectedName = `topic_${String(targetTopicId).padStart(2, "0")}.json`;
       return NextResponse.json(
-        { success: false, message: `Topic file not found: ${path.basename(topicFilePath)}` },
+        { success: false, message: `Topic file not found: ${expectedName}` },
         { status: 404 }
       );
     }
@@ -106,15 +130,30 @@ export async function POST(req: NextRequest) {
         }
 
         if (Array.isArray(refixed.options) && refixed.options.length > 0) {
-          existingQ.options = refixed.options.map((o: any) =>
-            typeof o === "string" ? o : o.text || ""
-          );
+          const isStringArray =
+            Array.isArray(existingQ.options) &&
+            existingQ.options.length > 0 &&
+            typeof existingQ.options[0] === "string";
+          existingQ.options = isStringArray || typeof existingQ.options === "undefined"
+            ? refixed.options.map((o: any) => (typeof o === "string" ? o : o.text || ""))
+            : refixed.options.map((o: any, oIdx: number) => ({
+                id: o?.id || `opt${oIdx + 1}`,
+                text: typeof o === "string" ? o : o.text || "",
+              }));
         }
 
-        if (refixed.answer !== undefined) {
-          existingQ.answer = String(refixed.answer).toUpperCase();
-        } else if (refixed.correctAnswer !== undefined) {
-          existingQ.answer = String(refixed.correctAnswer).toUpperCase();
+        const rawAns = refixed.answer !== undefined ? refixed.answer : refixed.correctAnswer;
+        if (rawAns !== undefined) {
+          const parsedAns = normalizeAnswerPair(rawAns);
+          if (parsedAns) {
+            existingQ.answer = parsedAns.answer;
+            existingQ.correctAnswer = parsedAns.correctAnswer;
+            if (existingQ.answerIndex !== undefined) {
+              existingQ.answerIndex = parsedAns.answerIndex;
+            }
+          } else {
+            existingQ.answer = String(rawAns).toUpperCase();
+          }
         }
 
         if (refixed.explanation) {

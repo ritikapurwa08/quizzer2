@@ -438,17 +438,26 @@ for (const orig of rawCombined) {
     !/निम्नलिखित में से कौन-सा (?:युग्म|जोड़ा|मिलान)/.test(cleanQ);
 
   const canonicalId = `ig_${String(patched.id).padStart(4, "0")}`;
-  const masterTopicId = bucket === "36" || bucket === "37" || bucket === "38" ? Number(bucket) : 0;
+  const INTERNAL_TOPIC_ID_MAP: Record<string, number> = {
+    "36": 101,
+    "37": 102,
+    "38": 103,
+    BONUS_AGRI_SOIL: 104,
+    BONUS_MIN_IND: 104,
+    BONUS_TRANS_POP: 104,
+  };
+  const masterTopicId = INTERNAL_TOPIC_ID_MAP[bucket] ?? 104;
 
   buckets[bucket].push({
     id: canonicalId,
     source: orig._src === "f1" ? "RPSC_PYQ" : "Curated_Indian_Geo",
     sourceId: patched.id,
     subject: "Indian Geography",
+    subjectHindi: "भारत का भूगोल",
     masterTopicId,
     masterTopic: TOPIC_TITLES[bucket],
     topic: TOPIC_TITLES[bucket],
-    topicId: masterTopicId || bucket,
+    topicId: masterTopicId,
     type: isMatch ? "match_following" : "mcq",
     question: cleanQ,
     questionText: cleanQ,
@@ -488,13 +497,19 @@ buckets["38"] = [...t38Veg, ...t38Energy];
 console.log(`Topic 36 split: Physical=${t36Phys.length}, Climate=${t36Clim.length}`);
 console.log(`Topic 38 split: Veg/Biodiv=${t38Veg.length}, Energy=${t38Energy.length}`);
 
+const INTERNAL_KEY_TO_MASTER: Record<string, number> = {
+  "36": 101,
+  "37": 102,
+  "38": 103,
+};
+
 fs.mkdirSync("data/questions/indian-gk", { recursive: true });
 for (const key of ["36", "37", "38"]) {
   const qs = buckets[key];
   const outPath = path.join("data", "questions", "indian-gk", `topic_${key}.json`);
   fs.writeFileSync(
     outPath,
-    JSON.stringify({ masterTopicId: Number(key), masterTopic: TOPIC_TITLES[key], totalAvailable: qs.length, questions: qs }, null, 2),
+    JSON.stringify({ masterTopicId: INTERNAL_KEY_TO_MASTER[key], displayNumber: Number(key), masterTopic: TOPIC_TITLES[key], totalAvailable: qs.length, questions: qs }, null, 2),
     "utf8"
   );
 }
@@ -542,7 +557,7 @@ chunk20(buckets["36"]).forEach((chunk, idx) => {
     id: `indian-geo-36-set-${String(idx + 1).padStart(2, "0")}`,
     name: `भारत: भौतिक विशेषताएं एवं जलवायुतंत्र — भाग ${idx + 1}`,
     topicId: "indian-geo-36",
-    masterTopicId: 36,
+    masterTopicId: 101,
     subTopicId: subId,
     subTopic: subLabel,
     negativeMarking: true,
@@ -559,7 +574,7 @@ chunk20(buckets["37"]).forEach((chunk, idx) => {
     id: `indian-geo-37-set-${String(idx + 1).padStart(2, "0")}`,
     name: `भारत: अपवाह तंत्र (नदियाँ व झीलें) — भाग ${idx + 1}`,
     topicId: "indian-geo-37",
-    masterTopicId: 37,
+    masterTopicId: 102,
     subTopicId: "sub-37-rivers",
     subTopic: "नदी तंत्र, झीलें एवं जलप्रपात",
     negativeMarking: true,
@@ -584,7 +599,7 @@ chunk20(buckets["38"]).forEach((chunk, idx) => {
     id: `indian-geo-38-set-${String(idx + 1).padStart(2, "0")}`,
     name: `भारत: प्राकृतिक वनस्पति, जैव विविधता व ऊर्जा — भाग ${idx + 1}`,
     topicId: "indian-geo-38",
-    masterTopicId: 38,
+    masterTopicId: 103,
     subTopicId: subId,
     subTopic: subLabel,
     negativeMarking: true,
@@ -610,7 +625,7 @@ for (const grp of bonusGroups) {
       id: `indian-geo-bonus-${String(bonusSetNum).padStart(2, "0")}`,
       name: `${grp.label} — भाग ${idx + 1}`,
       topicId: "indian-geo-bonus",
-      masterTopicId: 0,
+      masterTopicId: 104,
       subTopicId: grp.subId,
       subTopic: grp.label,
       negativeMarking: true,

@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import { MASTER_TOPICS_LIST } from "@/lib/pool/masterTopics";
 import { DATA_PATHS } from "@/lib/dataPaths";
+import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
 import { comparePoolQuestions } from "@/lib/pool/sortQuestions";
 import { hasConvexBackup, getBackupExistingQuestionIds } from "@/lib/convex-backup";
 import { healOptionText } from "@/lib/optionTextHealer";
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     // 1. Authoritative sync: Read all active published sets & questions from published-sets.json
     const publishedPath = DATA_PATHS.publishedSets;
     const usedSet = new Set<string>();
-    let existingTopicSets: any[] = [];
+    const existingTopicSets: any[] = [];
 
     if (fs.existsSync(publishedPath)) {
       try {
@@ -108,10 +109,6 @@ export async function GET(request: NextRequest) {
     const candidateFilePad = path.join(candidatesDirPad, `candidate-set-${padSet}.json`);
     const candidateFileRaw = path.join(candidatesDirRaw, `candidate-set-${padSet}.json`);
 
-    const topicsDir = isEnglish
-      ? path.join(DATA_PATHS.englishDir, "topics")
-      : DATA_PATHS.gkTopicsDir;
-
     let candidateQuestions: any[] = [];
     let allTopicQuestions: any[] = [];
     let totalRemainingCount = 0;
@@ -119,18 +116,11 @@ export async function GET(request: NextRequest) {
     let importedCount = 0;
 
     // Pre-load all topic questions if topic file exists
-    if (fs.existsSync(topicsDir)) {
+    const topicFilePath = resolveTopicFilePath({ masterTopicId });
+    if (topicFilePath && fs.existsSync(topicFilePath)) {
       try {
-        const files = fs.readdirSync(topicsDir);
-        const prefix = `${padTopic}_`;
-        const topicFileName = files.find(
-          (f) => (f === `topic_${padTopic}.json` || f.startsWith(prefix)) && f.endsWith(".json")
-        );
-        if (topicFileName) {
-          const topicFilePath = path.join(topicsDir, topicFileName);
-          const topicData = JSON.parse(fs.readFileSync(topicFilePath, "utf-8"));
-          allTopicQuestions = topicData.questions || [];
-        }
+        const topicData = JSON.parse(fs.readFileSync(topicFilePath, "utf-8"));
+        allTopicQuestions = Array.isArray(topicData) ? topicData : topicData.questions || [];
       } catch (err) {
         console.error("Error reading all topic questions:", err);
       }

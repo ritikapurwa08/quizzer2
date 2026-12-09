@@ -510,12 +510,25 @@ export function listMockTestSummaries(): any[] {
   return _mockTestsSummaryCache || [];
 }
 
-export function getHydratedPublishedSet(setId: string): HydratedSet | null {
+export function getHydratedPublishedSet(setId: string, fallbackName?: string): HydratedSet | null {
   const targetId = MARATHON_SLUG_MAP[setId] || setId;
   const manifests = getPublishedManifests();
-  const match = manifests.find(
+  let match = manifests.find(
     (s) => s.id === targetId || s.id === setId || (s as any).setId === targetId || (s as any)._id === targetId
   );
+
+  if (!match && fallbackName) {
+    const cleanTarget = fallbackName.replace(/\s+/g, " ").trim().toLowerCase();
+    if (cleanTarget) {
+      match = manifests.find(
+        (s) =>
+          s.status !== "archived" &&
+          !(s as any).isArchived &&
+          (s.name || "").replace(/\s+/g, " ").trim().toLowerCase() === cleanTarget
+      );
+    }
+  }
+
   if (match) {
     return hydrateSet(match);
   }

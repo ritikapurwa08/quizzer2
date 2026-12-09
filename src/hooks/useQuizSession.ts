@@ -6,6 +6,8 @@ import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 
 const SAVE_DEBOUNCE_MS = 300;
+const MARKS_PER_QUESTION = 2;
+const NEGATIVE_PENALTY = MARKS_PER_QUESTION / 3;
 
 /**
  * Robust Answer Matcher: Resolves options by id ("opt1".."opt4"), letter ("A".."D"),
@@ -19,7 +21,6 @@ export function checkAnswerMatch(
   if (selected === undefined || selected === null || selected === "") return false;
   if (!correctAnswer) return false;
 
-  // Array comparison (e.g. matching or multi-select questions)
   if (Array.isArray(correctAnswer)) {
     if (!Array.isArray(selected) || selected.length !== correctAnswer.length) return false;
     return correctAnswer.every((c, i) => checkAnswerMatch(c, selected[i], options));
@@ -28,10 +29,8 @@ export function checkAnswerMatch(
   const selStr = String(selected).trim().toUpperCase();
   const corStr = String(correctAnswer).trim().toUpperCase();
 
-  // Direct match: "A" === "A", "opt1" === "opt1"
   if (selStr === corStr) return true;
 
-  // Determine selected option index (0 for opt1/A/1, 1 for opt2/B/2, etc.)
   let selIdx = -1;
   const optMatch = selStr.match(/^OPT([1-9]\d*)$/);
   if (optMatch) {
@@ -45,7 +44,6 @@ export function checkAnswerMatch(
   else if (selStr === "स") selIdx = 2;
   else if (selStr === "द") selIdx = 3;
 
-  // Determine correct option index
   let corIdx = -1;
   const corOptMatch = corStr.match(/^OPT([1-9]\d*)$/);
   if (corOptMatch) {
@@ -63,7 +61,6 @@ export function checkAnswerMatch(
     return true;
   }
 
-  // If options array is provided, match by option text
   if (Array.isArray(options) && options.length > 0) {
     if (selIdx !== -1 && selIdx < options.length) {
       const opt = options[selIdx];
@@ -80,7 +77,24 @@ export function checkAnswerMatch(
   return false;
 }
 
-export function useQuizSession(testSetId: Id<"testSets">) {
+function buildLocalAttempt(testSetId: string, qCount: number) {
+  const now = Date.now();
+  const durationSeconds = Math.max(10, qCount || 20) * 60;
+  return {
+    _id: `local_${testSetId}`,
+    testSetId,
+    status: "in_progress" as const,
+    startedAt: now,
+    elapsedSeconds: 0,
+    isPaused: false,
+    lastResumedAt: now,
+    totalDurationSeconds: durationSeconds,
+    totalQuestions: qCount || 20,
+    answers: [],
+  };
+}
+
+export function useQuizSession(testSetId: Id<"testSets">, fallbackSetName?: string) {
   const start = useMutation(api.attempts.start);
   const pauseAttempt = useMutation(api.attempts.pause);
   const resumeAttempt = useMutation(api.attempts.resume);
@@ -90,8 +104,13 @@ export function useQuizSession(testSetId: Id<"testSets">) {
   const userBookmarkIds = useQuery(api.bookmarks.listQuestionIdsByUser);
 
   const storageKey = `quiz_answers_${String(testSetId)}`;
+  const localAttemptStorageKey = `quiz_local_attempt_${String(testSetId)}`;
+  const localResultStorageKey = `quiz_local_result_${String(testSetId)}`;
 
   const [attemptId, setAttemptId] = useState<Id<"attempts"> | null>(null);
+  const [localAttempt, setLocalAttempt] = useState<any>(null);
+  const [localSetQuestions, setLocalSetQuestions] = useState<any[]>([]);
+  const [localSetMeta, setLocalSetMeta] = useState<any>(null);
   const [localAnswers, setLocalAnswers] = useState<Record<string, string | string[]>>(() => {
     if (typeof window !== "undefined") {
       const isRetake = window.location.search.includes("retake=true");
@@ -99,6 +118,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
         try {
           localStorage.removeItem(storageKey);
           localStorage.removeItem(`quiz_current_index_${String(testSetId)}`);
+          localStorage.removeItem(localAttemptStorageKey);
         } catch {}
         return {};
       }
@@ -125,7 +145,9 @@ export function useQuizSession(testSetId: Id<"testSets">) {
   // Reset all session state when testSetId changes so questions, attempt, and answers don't leak between quizzes
   useEffect(() => {
     setAttemptId(null);
+    setLocalAttempt(null);
     setLocalSetQuestions([]);
+    setLocalSetMeta(null);
     isInitializedRef.current = false;
     hasAutoSubmittedRef.current = false;
     answersRef.current = {};
@@ -135,6 +157,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       try {
         localStorage.removeItem(key);
         localStorage.removeItem(`quiz_current_index_${String(testSetId)}`);
+        localStorage.removeItem(`quiz_local_attempt_${String(testSetId)}`);
       } catch {}
       setLocalAnswers({});
     } else {
@@ -149,7 +172,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
     }
   }, [testSetId]);
 
-  // 1. Start or resume attempt (handles retake flag and clears local cache on retake)
+  // 1. Start or resume attempt in Convex, with local fallback for local-only string testSetIds
   useEffect(() => {
     let isMounted = true;
     const isRetake = typeof window !== "undefined" && window.location.search.includes("retake=true");
@@ -157,41 +180,77 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       try {
         localStorage.removeItem(storageKey);
         localStorage.removeItem(`quiz_current_index_${String(testSetId)}`);
+        localStorage.removeItem(localAttemptStorageKey);
       } catch {}
     }
     start({ testSetId, retake: isRetake })
       .then((id) => {
-        if (isMounted) setAttemptId(id);
+        if (isMounted) {
+          setAttemptId(id);
+          setLocalAttempt(null);
+        }
       })
       .catch((e) => {
-        console.error("Attempt start error in Convex:", e);
+        console.warn("Convex attempt start fallback to local session:", e?.message || e);
+        if (!isMounted || typeof window === "undefined") return;
+        let restored: any = null;
+        if (!isRetake) {
+          try {
+            const raw = localStorage.getItem(localAttemptStorageKey);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.status === "in_progress") {
+                restored = {
+                  ...parsed,
+                  isPaused: false,
+                  lastResumedAt: Date.now(),
+                };
+              }
+            }
+          } catch {}
+        }
+        const activeLocal = restored || buildLocalAttempt(String(testSetId), localSetQuestions.length || 20);
+        try {
+          localStorage.setItem(localAttemptStorageKey, JSON.stringify(activeLocal));
+        } catch {}
+        isInitializedRef.current = true;
+        setLocalAttempt(activeLocal);
       });
     return () => {
       isMounted = false;
     };
-  }, [testSetId, start, storageKey]);
+  }, [testSetId, start, storageKey, localAttemptStorageKey]);
 
   // 2. Fetch attempt & questions from Convex (with static published-sets fallback)
-  const isPreview = typeof window !== "undefined" && window.location.search.includes("preview=true");
-
   const data = useQuery(
     api.attempts.getWithQuestions,
     attemptId ? { attemptId } : "skip"
   );
 
-  const [localSetQuestions, setLocalSetQuestions] = useState<any[]>([]);
-  const [localSetMeta, setLocalSetMeta] = useState<any>(null);
-
-  // Immediately fetch local set questions on mount in parallel for sub-30ms instant quiz loading
+  // Fetch local set questions on mount (and re-resolve by name if Convex testSet is synced)
   useEffect(() => {
     let isMounted = true;
-    fetch(`/api/sets/${testSetId}`)
+    const querySuffix = fallbackSetName ? `?name=${encodeURIComponent(fallbackSetName)}` : "";
+    fetch(`/api/sets/${testSetId}${querySuffix}`)
       .then((res) => res.json())
       .then((json) => {
         if (isMounted && json.success && json.set) {
           setLocalSetMeta(json.set);
           if (json.set.questions) {
             setLocalSetQuestions(json.set.questions);
+            const qLen = json.set.questions.length;
+            setLocalAttempt((prev: any) => {
+              if (!prev) return prev;
+              const nextDuration = Math.max(10, qLen) * 60;
+              if (prev.totalQuestions === qLen && prev.totalDurationSeconds === nextDuration) {
+                return prev;
+              }
+              const updated = { ...prev, totalQuestions: qLen, totalDurationSeconds: nextDuration };
+              try {
+                localStorage.setItem(localAttemptStorageKey, JSON.stringify(updated));
+              } catch {}
+              return updated;
+            });
           }
         }
       })
@@ -199,22 +258,22 @@ export function useQuizSession(testSetId: Id<"testSets">) {
     return () => {
       isMounted = false;
     };
-  }, [testSetId]);
+  }, [testSetId, fallbackSetName, localAttemptStorageKey]);
 
   const resolvedQuestions =
     data?.questions && data.questions.length > 0
       ? data.questions
       : localSetQuestions;
 
-  const attempt = data?.attempt;
+  const attempt = data?.attempt ?? localAttempt;
   const isPaused = Boolean(attempt?.isPaused);
   const isSubmitted = attempt?.status === "submitted";
 
   // 3. Hydrate saved answers from server when attempt data arrives & merge with local storage
   useEffect(() => {
-    if (attempt?.answers && !isInitializedRef.current) {
+    if (data?.attempt?.answers && !isInitializedRef.current) {
       const initial: Record<string, string | string[]> = {};
-      for (const item of attempt.answers) {
+      for (const item of data.attempt.answers) {
         if (item.selected !== undefined) {
           initial[item.questionId] = item.selected;
         }
@@ -231,7 +290,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       });
       isInitializedRef.current = true;
     }
-  }, [attempt, storageKey]);
+  }, [data?.attempt, storageKey]);
 
   // 4. Hydrate user bookmarks from Convex
   useEffect(() => {
@@ -245,11 +304,9 @@ export function useQuizSession(testSetId: Id<"testSets">) {
     if (attempt?.totalDurationSeconds) {
       setTotalDurationSeconds(attempt.totalDurationSeconds);
     } else if (data?.questions && data.questions.length > 0) {
-      const fallbackDuration = Math.max(10, data.questions.length) * 60;
-      setTotalDurationSeconds(fallbackDuration);
+      setTotalDurationSeconds(Math.max(10, data.questions.length) * 60);
     } else if (localSetQuestions.length > 0) {
-      const fallbackDuration = Math.max(10, localSetQuestions.length) * 60;
-      setTotalDurationSeconds(fallbackDuration);
+      setTotalDurationSeconds(Math.max(10, localSetQuestions.length) * 60);
     }
   }, [attempt?.totalDurationSeconds, data?.questions, localSetQuestions.length]);
 
@@ -259,7 +316,6 @@ export function useQuizSession(testSetId: Id<"testSets">) {
 
     const duration = attempt.totalDurationSeconds || totalDurationSeconds;
 
-    // Helper to calculate exact active elapsed from Convex timestamps
     function computeCurrentTimes() {
       if (!attempt) return { elapsed: 0, remaining: duration };
 
@@ -276,12 +332,10 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       return { elapsed: clampedElapsed, remaining };
     }
 
-    // Set initial sync
     const initial = computeCurrentTimes();
     setElapsedSeconds(initial.elapsed);
     setRemainingSeconds(initial.remaining);
 
-    // If paused, don't run ticker
     if (attempt.isPaused) {
       return;
     }
@@ -291,8 +345,6 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       setElapsedSeconds(times.elapsed);
       setRemainingSeconds(times.remaining);
 
-      // Auto-submit when time reaches zero
-      // Strict guard: Never auto-submit on initial mount or before timer has actively progressed
       if (times.remaining <= 0 && times.elapsed > 2 && isInitializedRef.current && !hasAutoSubmittedRef.current) {
         hasAutoSubmittedRef.current = true;
         clearInterval(interval);
@@ -377,37 +429,65 @@ export function useQuizSession(testSetId: Id<"testSets">) {
         else next.add(questionId);
         return next;
       });
-      await toggleBookmarkRemote({ questionId });
+      try {
+        await toggleBookmarkRemote({ questionId });
+      } catch {}
     },
     [toggleBookmarkRemote]
   );
 
-  // 9. Pause handler
+  // 9. Pause handler (supports both Convex and local attempt)
   const pause = useCallback(async () => {
-    if (!attemptId || isPaused || isSubmitted) return;
-    await pauseAttempt({ attemptId });
-  }, [attemptId, isPaused, isSubmitted, pauseAttempt]);
+    if (isPaused || isSubmitted) return;
+    if (attemptId) {
+      await pauseAttempt({ attemptId });
+      return;
+    }
+    setLocalAttempt((prev: any) => {
+      if (!prev || prev.isPaused) return prev;
+      const now = Date.now();
+      const activeSegment = prev.lastResumedAt ? Math.max(0, Math.floor((now - prev.lastResumedAt) / 1000)) : 0;
+      const clampedElapsed = Math.min(prev.totalDurationSeconds || totalDurationSeconds, (prev.elapsedSeconds ?? 0) + activeSegment);
+      const updated = { ...prev, isPaused: true, pausedAt: now, elapsedSeconds: clampedElapsed };
+      try {
+        localStorage.setItem(localAttemptStorageKey, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, [attemptId, isPaused, isSubmitted, pauseAttempt, totalDurationSeconds, localAttemptStorageKey]);
 
-  // 10. Resume handler
+  // 10. Resume handler (supports both Convex and local attempt)
   const resume = useCallback(async () => {
-    if (!attemptId || !isPaused || isSubmitted) return;
-    await resumeAttempt({ attemptId });
-  }, [attemptId, isPaused, isSubmitted, resumeAttempt]);
+    if (!isPaused || isSubmitted) return;
+    if (attemptId) {
+      await resumeAttempt({ attemptId });
+      return;
+    }
+    setLocalAttempt((prev: any) => {
+      if (!prev || !prev.isPaused) return prev;
+      const updated = { ...prev, isPaused: false, lastResumedAt: Date.now() };
+      try {
+        localStorage.setItem(localAttemptStorageKey, JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  }, [attemptId, isPaused, isSubmitted, resumeAttempt, localAttemptStorageKey]);
 
-  // 11. Submit test handler (evaluates answers and cleans up localStorage on success)
+  // 11. Submit test handler (Convex when available, seamless local evaluation fallback otherwise)
   const submit = useCallback(async () => {
     let activeAttemptId = attemptId;
-    if (!activeAttemptId) {
-      activeAttemptId = await start({ testSetId, retake: false });
-      if (activeAttemptId) setAttemptId(activeAttemptId);
+    if (!activeAttemptId && !localAttempt) {
+      try {
+        activeAttemptId = await start({ testSetId, retake: false });
+        if (activeAttemptId) setAttemptId(activeAttemptId);
+      } catch {
+        // Fallback to local submission below
+      }
     }
-    if (!activeAttemptId) {
-      throw new Error("Could not initialize quiz attempt in Convex.");
-    }
+
     Object.values(debounceTimers.current).forEach(clearTimeout);
     debounceTimers.current = {};
 
-    // Get authoritative answers merged across state, sync ref, and localStorage
     let effectiveAnswers: Record<string, any> = { ...localAnswers, ...answersRef.current };
     if (typeof window !== "undefined") {
       try {
@@ -419,7 +499,6 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       } catch {}
     }
 
-    // Prepare evaluations from resolved questions
     const evaluations = resolvedQuestions.map((q, idx) => {
       const candidates = [
         q.canonicalId,
@@ -466,17 +545,86 @@ export function useQuizSession(testSetId: Id<"testSets">) {
       };
     });
 
-    const res = await submitAttempt({ attemptId: activeAttemptId, evaluations });
+    if (activeAttemptId) {
+      const res = await submitAttempt({ attemptId: activeAttemptId, evaluations });
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem(storageKey);
+          localStorage.removeItem(`quiz_current_index_${String(testSetId)}`);
+        } catch {}
+      }
+      return res;
+    }
+
+    // Local evaluation fallback when testSetId is not registered in Convex
+    let correctCount = 0;
+    let wrongCount = 0;
+    for (const ev of evaluations) {
+      const hasSel =
+        ev.selected !== undefined &&
+        ev.selected !== null &&
+        ev.selected !== "" &&
+        (!Array.isArray(ev.selected) || ev.selected.length > 0);
+      if (hasSel) {
+        if (ev.isCorrect) correctCount++;
+        else wrongCount++;
+      }
+    }
+
+    const totalQuestionsCount = resolvedQuestions.length || localAttempt?.totalQuestions || 20;
+    const negativeEnabled = localSetMeta?.negativeMarking !== false;
+    const rawScore = correctCount * MARKS_PER_QUESTION - (negativeEnabled ? wrongCount * NEGATIVE_PENALTY : 0);
+    const score = Math.round(rawScore * 100) / 100;
+    const now = Date.now();
+    const submittedAttempt = {
+      ...(localAttempt || buildLocalAttempt(String(testSetId), totalQuestionsCount)),
+      status: "submitted",
+      answers: evaluations,
+      score,
+      totalQuestions: totalQuestionsCount,
+      submittedAt: now,
+      completedAt: now,
+      isPaused: false,
+      elapsedSeconds,
+    };
+
     if (typeof window !== "undefined") {
       try {
+        localStorage.setItem(
+          localResultStorageKey,
+          JSON.stringify({ attempt: submittedAttempt, questions: resolvedQuestions })
+        );
+        localStorage.removeItem(localAttemptStorageKey);
         localStorage.removeItem(storageKey);
         localStorage.removeItem(`quiz_current_index_${String(testSetId)}`);
       } catch {}
     }
-    return res;
-  }, [attemptId, start, testSetId, resolvedQuestions, localAnswers, submitAttempt, storageKey]);
+    setLocalAttempt(submittedAttempt);
 
-  // Keep submitRef updated for background timer callback
+    return {
+      score,
+      rawScore,
+      correctCount,
+      wrongCount,
+      total: totalQuestionsCount,
+      penaltyMarks: negativeEnabled ? wrongCount * NEGATIVE_PENALTY : 0,
+      penaltyPerWrong: negativeEnabled ? NEGATIVE_PENALTY : 0,
+    };
+  }, [
+    attemptId,
+    localAttempt,
+    localSetMeta,
+    elapsedSeconds,
+    start,
+    testSetId,
+    resolvedQuestions,
+    localAnswers,
+    submitAttempt,
+    storageKey,
+    localAttemptStorageKey,
+    localResultStorageKey,
+  ]);
+
   useEffect(() => {
     submitRef.current = submit;
   }, [submit]);
