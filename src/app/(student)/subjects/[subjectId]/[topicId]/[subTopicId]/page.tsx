@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import { useParams } from "next/navigation";
-import { TopicDetailView } from "../page";
+import { TopicDetailView } from "@/components/syllabus/TopicDetailView";
 
 function SubTopicContent() {
   const { subTopicId } = useParams<{ subTopicId: string }>();

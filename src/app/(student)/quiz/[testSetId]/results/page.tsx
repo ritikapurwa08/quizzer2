@@ -21,8 +21,11 @@ import { formatScore } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import { ArrowLeft } from "lucide-react";
 import { MARATHON_SLUG_MAP } from "@/lib/marathonSlugMap";
-
-export { getSuggestedPdfFileName };
+import {
+  INDIAN_GEOGRAPHY_SUBJECT,
+  getIndianGeoTopicById,
+  isIndianGeoTopicId,
+} from "@/lib/constants/indianGeographyTopics";
 
 export default function ResultsPage() {
   const router = useRouter();
@@ -283,7 +286,8 @@ export default function ResultsPage() {
       ).length,
     [answersList]
   );
-  const totalQCount = attempt?.totalQuestions ?? (questionsList.length || 20);
+  const totalQCount =
+    questionsList.length > 0 ? questionsList.length : (attempt?.totalQuestions ?? 20);
   const unansweredCount = Math.max(0, totalQCount - (correctCount + incorrectCount));
 
   const filterCounts = useMemo(() => {
@@ -472,7 +476,7 @@ export default function ResultsPage() {
         <ScoreSummaryCard
           setName={effectiveSet?.name}
           score={attempt.score ?? 0}
-          totalQuestions={attempt.totalQuestions || 20}
+          totalQuestions={totalQCount}
           correctCount={correctCount}
           incorrectCount={incorrectCount}
           unansweredCount={unansweredCount}
@@ -523,10 +527,10 @@ export default function ResultsPage() {
       <PdfReportErrorBoundary>
         <PrintableAssessmentReport
           testSetName={effectiveSet?.name || "Assessment Report"}
-          subjectName={subject?.name}
-          topicName={topic?.name}
+          subjectName={subject?.name || (isIndianGeoTopicId(topicId) ? INDIAN_GEOGRAPHY_SUBJECT.name : undefined)}
+          topicName={topic?.name || getIndianGeoTopicById(topicId || "")?.name}
           score={attempt.score ?? 0}
-          totalQuestions={attempt.totalQuestions || 20}
+          totalQuestions={totalQCount}
           correctCount={correctCount}
           incorrectCount={incorrectCount}
           unansweredCount={unansweredCount}

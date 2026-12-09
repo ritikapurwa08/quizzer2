@@ -41,6 +41,7 @@ export default function QuizPage() {
   const {
     attempt,
     questions,
+    setMeta,
     localAnswers,
     selectAnswer,
     bookmarkedIds,
@@ -290,14 +291,14 @@ export default function QuizPage() {
         {/* Desktop Header */}
         <div className="hidden lg:block border-b border-border/60 pb-2">
           <h1 className="font-semibold text-lg tracking-tight text-foreground font-hindi">
-            {testSet?.name || (questions[0]?.topicName ? `${questions[0].topicName} Part 1` : "Quiz Session")}
+            {testSet?.name || setMeta?.name || (questions[0]?.topicName ? `${questions[0].topicName} Part 1` : "Quiz Session")}
           </h1>
         </div>
 
         {/* Test Paused Overlay vs Active Question */}
         {isPaused ? (
           <TestPausedOverlay
-            testSetName={testSet?.name}
+            testSetName={testSet?.name || setMeta?.name}
             currentIndex={currentIndex}
             totalQuestions={questions.length}
             remainingSeconds={remainingSeconds}
@@ -365,7 +366,7 @@ export default function QuizPage() {
         <MobileQuestionPaletteModal
           isOpen={paletteOpen}
           onClose={() => setPaletteOpen(false)}
-          testSetName={testSet?.name}
+          testSetName={testSet?.name || setMeta?.name}
           questions={questions}
           currentIndex={currentIndex}
           answeredIndices={answeredIndices}

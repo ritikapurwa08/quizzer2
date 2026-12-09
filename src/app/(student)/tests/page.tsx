@@ -16,6 +16,7 @@ import {
   Layers,
   CheckCircle2,
 } from "lucide-react";
+import { IndianGeographyTestsSection } from "@/components/tests/IndianGeographyTestsSection";
 
 const CET_SECTIONAL_SETS = [
   { id: "cet-set-01", name: "Part 1 — Art, Culture & Computer", questions: "Q.1 – 20", section: "Rajasthan Culture & IT" },
@@ -149,6 +150,9 @@ export default function TestsPage() {
           ))}
         </div>
       </div>
+
+      {/* ── Indian Geography Core Topics & Bonus Practice Sets ── */}
+      <IndianGeographyTestsSection />
 
       {/* ── Marathons & Syllabus Fast Access ── */}
       <div className="space-y-3 pt-2">

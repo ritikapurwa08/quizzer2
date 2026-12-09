@@ -180,6 +180,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
   );
 
   const [localSetQuestions, setLocalSetQuestions] = useState<any[]>([]);
+  const [localSetMeta, setLocalSetMeta] = useState<any>(null);
 
   // Immediately fetch local set questions on mount in parallel for sub-30ms instant quiz loading
   useEffect(() => {
@@ -187,8 +188,11 @@ export function useQuizSession(testSetId: Id<"testSets">) {
     fetch(`/api/sets/${testSetId}`)
       .then((res) => res.json())
       .then((json) => {
-        if (isMounted && json.success && json.set?.questions) {
-          setLocalSetQuestions(json.set.questions);
+        if (isMounted && json.success && json.set) {
+          setLocalSetMeta(json.set);
+          if (json.set.questions) {
+            setLocalSetQuestions(json.set.questions);
+          }
         }
       })
       .catch((e) => console.error("Local set fetch error:", e));
@@ -243,8 +247,11 @@ export function useQuizSession(testSetId: Id<"testSets">) {
     } else if (data?.questions && data.questions.length > 0) {
       const fallbackDuration = Math.max(10, data.questions.length) * 60;
       setTotalDurationSeconds(fallbackDuration);
+    } else if (localSetQuestions.length > 0) {
+      const fallbackDuration = Math.max(10, localSetQuestions.length) * 60;
+      setTotalDurationSeconds(fallbackDuration);
     }
-  }, [attempt?.totalDurationSeconds, data?.questions]);
+  }, [attempt?.totalDurationSeconds, data?.questions, localSetQuestions.length]);
 
   // 6. Robust Pausable Timer Engine
   useEffect(() => {
@@ -477,6 +484,7 @@ export function useQuizSession(testSetId: Id<"testSets">) {
   return {
     attemptId,
     questions: resolvedQuestions,
+    setMeta: localSetMeta,
     attempt,
     localAnswers,
     selectAnswer,

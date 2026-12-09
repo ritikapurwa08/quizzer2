@@ -236,6 +236,34 @@ export function buildQuestionIndex(): Map<string, any> {
     }
   }
 
+  // 1.5 Index Indian Geography topic files
+  const indianGkDir = DATA_PATHS.indianGkDir;
+  if (fs.existsSync(indianGkDir)) {
+    const indianFiles = fs.readdirSync(indianGkDir).filter((f) => f.endsWith(".json"));
+    indianFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    for (const file of indianFiles) {
+      try {
+        const filePath = path.join(indianGkDir, file);
+        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+        const list: any[] = Array.isArray(data) ? data : data.questions || [];
+        for (const q of list) {
+          allList.push(q);
+          const qId = q.id || q.canonicalId;
+          if (qId) {
+            index.set(String(qId), q);
+            index.set(String(qId).toLowerCase(), q);
+          }
+          if (q.convexId) {
+            index.set(String(q.convexId), q);
+          }
+        }
+      } catch (err) {
+        console.error(`Failed to load Indian GK file ${file}:`, err);
+      }
+    }
+  }
+
   // 2. Index English topic files
   const engTopicsDir = path.join(DATA_PATHS.englishDir, "topics");
   if (fs.existsSync(engTopicsDir)) {

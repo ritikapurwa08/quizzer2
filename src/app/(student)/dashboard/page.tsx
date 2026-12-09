@@ -24,6 +24,10 @@ import { ContinuePracticeCard } from "@/components/dashboard/ContinuePracticeCar
 import { SyllabusOverviewCard } from "@/components/dashboard/SyllabusOverviewCard";
 import { ResultHistoryItem } from "@/components/shared/ResultHistoryItem";
 import { EmptyState } from "@/components/shared/EmptyState";
+import {
+  INDIAN_GEOGRAPHY_SUBJECT,
+  INDIAN_GEOGRAPHY_SUBJECT_ID,
+} from "@/lib/constants/indianGeographyTopics";
 
 const CANONICAL_SUBJECT_ORDER: Record<string, number> = {
   "rajasthan-general-knowledge-geography": 1,
@@ -31,6 +35,7 @@ const CANONICAL_SUBJECT_ORDER: Record<string, number> = {
   "rajasthan-art-culture": 3,
   "rajasthan-polity-administration": 4,
   "english": 5,
+  "indian-geography": 6,
 };
 
 export default function DashboardPage() {
@@ -41,17 +46,30 @@ export default function DashboardPage() {
   const setCounts = useQuery(api.subjects.setCountsAllSubjects) ?? {};
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [indianGeoSetCount, setIndianGeoSetCount] = useState<number>(12);
 
   useEffect(() => {
     setMounted(true);
+    fetch("/api/sets/counts")
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.indianGeoStats?.subjectSets !== undefined) {
+          setIndianGeoSetCount(json.indianGeoStats.subjectSets);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const displayName = me?.name ? me.name.split(" ")[0] : "Student";
 
-  // Strict 5 canonical subject ordering
+  // Canonical subject ordering (including local-first Indian Geography)
   const sortedSubjects = useMemo(() => {
     if (!subjects) return [];
-    return [...subjects].sort((a, b) => {
+    const hasIndianGeo = subjects.some(
+      (s) => s.slug === INDIAN_GEOGRAPHY_SUBJECT.slug || s._id === INDIAN_GEOGRAPHY_SUBJECT_ID
+    );
+    const merged = hasIndianGeo ? subjects : [...subjects, INDIAN_GEOGRAPHY_SUBJECT];
+    return [...merged].sort((a, b) => {
       const orderA = CANONICAL_SUBJECT_ORDER[a.slug || ""] ?? 99;
       const orderB = CANONICAL_SUBJECT_ORDER[b.slug || ""] ?? 99;
       return orderA - orderB;
@@ -205,14 +223,18 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             {sortedSubjects.map((s) => (
               <SubjectCard
                 key={s._id}
                 id={s._id}
                 name={s.name}
                 slug={s.slug}
-                setCount={setCounts[s._id] ?? 0}
+                setCount={
+                  s._id === INDIAN_GEOGRAPHY_SUBJECT_ID
+                    ? setCounts[s._id] ?? indianGeoSetCount
+                    : setCounts[s._id] ?? 0
+                }
               />
             ))}
           </div>

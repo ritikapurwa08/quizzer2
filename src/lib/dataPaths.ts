@@ -5,6 +5,7 @@ const cwd = process.cwd();
 export const DATA_PATHS = {
   // Questions
   gkTopicsDir: path.join(cwd, "data", "questions", "rajasthan-gk"),
+  indianGkDir: path.join(cwd, "data", "questions", "indian-gk"),
   englishDir: path.join(cwd, "data", "questions", "english"),
   englishTopicsDir: path.join(cwd, "data", "questions", "english", "topics"),
   englishVocabDir: path.join(cwd, "data", "questions", "english", "vocab"),
