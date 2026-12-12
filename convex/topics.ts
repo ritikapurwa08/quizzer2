@@ -46,12 +46,13 @@ export const progressBySubject = query({
       }
     > = {};
 
-    // Batch-load all user attempts once to eliminate N+1 database queries
+    // Batch-load recent user attempts once to eliminate N+1 database queries
     const userAttempts = user
       ? await ctx.db
           .query("attempts")
           .withIndex("by_user", (q) => q.eq("userId", user._id))
-          .collect()
+          .order("desc")
+          .take(250)
       : [];
 
     const attemptsBySet = new Map<string, typeof userAttempts>();
@@ -150,12 +151,13 @@ export const getProgress = query({
     let bestScore: number | undefined = undefined;
     let hasInProgress = false;
 
-    // Batch-load all user attempts once to eliminate N+1 database queries
+    // Batch-load recent user attempts once to eliminate N+1 database queries
     const userAttempts = user
       ? await ctx.db
           .query("attempts")
           .withIndex("by_user", (q) => q.eq("userId", user._id))
-          .collect()
+          .order("desc")
+          .take(250)
       : [];
 
     const attemptsBySet = new Map<string, typeof userAttempts>();

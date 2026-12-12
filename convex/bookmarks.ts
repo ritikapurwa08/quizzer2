@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { requireUser } from "./lib/permissions";
+import { refreshUserDashboardStats } from "./lib/statsHelper";
 
 export const listByUser = query({
   args: {},
@@ -16,7 +17,7 @@ export const listByUser = query({
       .query("bookmarks")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
       .order("desc")
-      .collect();
+      .take(500);
 
     return bookmarks.map((b) => ({
       bookmark: b,
@@ -39,7 +40,7 @@ export const listQuestionIdsByUser = query({
     const bookmarks = await ctx.db
       .query("bookmarks")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .collect();
+      .take(500);
     return bookmarks.map((b) => b.questionId);
   },
 });
@@ -61,7 +62,7 @@ export const listByUserWithMeta = query({
       .query("bookmarks")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
       .order("desc")
-      .collect();
+      .take(500);
 
     return bookmarks.map((b) => ({
       bookmark: b,
@@ -103,7 +104,7 @@ export const countByUser = query({
     const bookmarks = await ctx.db
       .query("bookmarks")
       .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .collect();
+      .take(500);
     return bookmarks.length;
   },
 });
@@ -126,6 +127,7 @@ export const toggle = mutation({
 
     if (existing) {
       await ctx.db.delete(existing._id);
+      await refreshUserDashboardStats(ctx, user._id);
       return { bookmarked: false };
     }
 
@@ -163,6 +165,7 @@ export const toggle = mutation({
       topicId: insertTopicId,
       createdAt: Date.now(),
     });
+    await refreshUserDashboardStats(ctx, user._id);
     return { bookmarked: true };
   },
 });

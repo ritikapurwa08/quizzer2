@@ -16,6 +16,7 @@ import type * as flaggedQuestions from "../flaggedQuestions.js";
 import type * as http from "../http.js";
 import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_scoring from "../lib/scoring.js";
+import type * as lib_statsHelper from "../lib/statsHelper.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as migrations from "../migrations.js";
 import type * as subjects from "../subjects.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/permissions": typeof lib_permissions;
   "lib/scoring": typeof lib_scoring;
+  "lib/statsHelper": typeof lib_statsHelper;
   "lib/validators": typeof lib_validators;
   migrations: typeof migrations;
   subjects: typeof subjects;

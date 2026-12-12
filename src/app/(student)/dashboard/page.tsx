@@ -32,7 +32,7 @@ const CANONICAL_SUBJECT_ORDER: Record<string, number> = Object.fromEntries(
 
 export default function DashboardPage() {
   const me = useQuery(api.users.me);
-  const stats = useQuery(api.analytics.dashboardStats, {});
+  const stats = useQuery(api.analytics.dashboardSummary);
   const recent = useQuery(api.attempts.recentByUser, { limit: 4 });
   const subjects = useQuery(api.subjects.list);
   const setCounts = useQuery(api.subjects.setCountsAllSubjects) ?? {};
@@ -54,6 +54,31 @@ export default function DashboardPage() {
       return orderA - orderB;
     });
   }, [subjects]);
+
+  // Categorize subjects into Rajasthan GK, India/World/Polity, and Psychology/English
+  const subjectGroups = useMemo(() => {
+    const rajasthanSlugs = new Set([
+      "rajasthan-geography",
+      "rajasthan-history",
+      "art-culture",
+      "rajasthan-polity",
+      "current-affairs",
+    ]);
+    const indiaWorldSlugs = new Set([
+      "world-india-geography",
+      "indian-economy-polity",
+    ]);
+    const rajasthan = sortedSubjects.filter((s) => rajasthanSlugs.has(s.slug || ""));
+    const indiaWorld = sortedSubjects.filter((s) => indiaWorldSlugs.has(s.slug || ""));
+    const psyEnglish = sortedSubjects.filter(
+      (s) => !rajasthanSlugs.has(s.slug || "") && !indiaWorldSlugs.has(s.slug || "")
+    );
+    return [
+      { id: "raj", label: "राजस्थान GK एवं समसामयिक (1–33)", items: rajasthan, cols: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" },
+      { id: "ind-world", label: "विश्व एवं भारत — भूगोल, अर्थव्यवस्था व राजव्यवस्था (34–44)", items: indiaWorld, cols: "grid-cols-1 sm:grid-cols-2" },
+      { id: "psy-eng", label: "शैक्षिक मनोविज्ञान एवं English Paper-II (45–100)", items: psyEnglish, cols: "grid-cols-1 sm:grid-cols-2" },
+    ].filter((g) => g.items.length > 0);
+  }, [sortedSubjects]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8 pb-16">
@@ -202,15 +227,24 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            {sortedSubjects.map((s) => (
-              <SubjectCard
-                key={s._id}
-                id={s._id}
-                name={s.name}
-                slug={s.slug}
-                setCount={setCounts[s._id] ?? 0}
-              />
+          <div className="space-y-4">
+            {subjectGroups.map((grp) => (
+              <div key={grp.id} className="space-y-2 min-w-0">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-hindi">
+                  {grp.label}
+                </h3>
+                <div className={`grid ${grp.cols} gap-3`}>
+                  {grp.items.map((s) => (
+                    <SubjectCard
+                      key={s._id}
+                      id={s._id}
+                      name={s.name}
+                      slug={s.slug}
+                      setCount={setCounts[s._id] ?? 0}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}

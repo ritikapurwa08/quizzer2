@@ -11,10 +11,25 @@ export const list = query({
   },
 });
 
-/** Returns { subjectId -> setCount } across all subjects for the listing page badge. */
+/** Returns { subjectId -> setCount } from 1-doc globalCatalogSummary (fallback to scan if missing). */
 export const setCountsAllSubjects = query({
   args: {},
   handler: async (ctx) => {
+    const summary = await ctx.db
+      .query("globalCatalogSummary")
+      .withIndex("by_singletonKey", (q) => q.eq("singletonKey", "global"))
+      .unique();
+
+    if (summary && Array.isArray(summary.subjectBreakdown) && summary.subjectBreakdown.length > 0) {
+      const result: Record<string, number> = {};
+      for (const item of summary.subjectBreakdown) {
+        if (item.subjectId) {
+          result[item.subjectId] = item.totalSets;
+        }
+      }
+      return result;
+    }
+
     const subjects = await ctx.db.query("subjects").collect();
     const result: Record<string, number> = {};
     for (const subject of subjects) {

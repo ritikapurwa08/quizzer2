@@ -10,32 +10,27 @@ import { FilterBar } from "@/components/shared/FilterBar";
 import { Pagination } from "@/components/shared/Pagination";
 import { ResultHistoryItem } from "@/components/shared/ResultHistoryItem";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
-import { ListChecks, Archive } from "lucide-react";
-import { getSubjectDisplayName, getTopicDisplayName, cn } from "@/lib/utils";
-import { Phase1ArchiveView } from "@/components/history/Phase1ArchiveView";
+import { ListChecks } from "lucide-react";
+import { getSubjectDisplayName, getTopicDisplayName } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
 export default function HistoryPage() {
-  const [viewMode, setViewMode] = useState<"active" | "archive">("active");
   const [selectedSubjectId, setSelectedSubjectId] = useState("all");
   const [selectedTopicId, setSelectedTopicId] = useState("all");
   const [page, setPage] = useState(0);
 
   const subjects = useQuery(api.subjects.list) ?? [];
 
-  // Load history (quota-protected batch size: 10 at first for instant page load, expands dynamically)
   const result = useQuery(api.attempts.historyByUser, {
     paginationOpts: { numItems: Math.min((page + 1) * PAGE_SIZE, 100), cursor: null },
   });
 
-  // Load topics for the selected subject
   const topicsForSubject = useQuery(
     api.topics.listBySubject,
     selectedSubjectId !== "all" ? { subjectId: selectedSubjectId as any } : "skip"
   ) ?? [];
 
-  // Build topic options
   const topicOptions = useMemo(() => {
     const opts = [{ value: "all", label: "All Topics" }];
     for (const t of topicsForSubject) {
@@ -44,13 +39,11 @@ export default function HistoryPage() {
     return opts;
   }, [topicsForSubject]);
 
-  // Subject options
   const subjectOptions = useMemo(() => [
     { value: "all", label: "All Subjects" },
     ...subjects.map((s) => ({ value: s._id, label: getSubjectDisplayName(s) })),
   ], [subjects]);
 
-  // Sort all history items newest-first strictly by submittedAt / completedAt
   const allItems = useMemo(() => {
     const raw = result?.page ?? [];
     return [...raw].sort((a: any, b: any) => {
@@ -68,7 +61,6 @@ export default function HistoryPage() {
     });
   }, [allItems, selectedSubjectId, selectedTopicId]);
 
-  // Pagination logic (loads 10 at first, fetches more dynamically on Next)
   const totalAttemptsCount = (result as any)?.totalCount ?? filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalAttemptsCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -92,7 +84,6 @@ export default function HistoryPage() {
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Test History" }]}
       />
 
-      {/* Header with Horizontal Right-Aligned Filters */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
@@ -103,60 +94,24 @@ export default function HistoryPage() {
           </p>
         </div>
 
-        {/* Mode Switcher & Header Filters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="inline-flex items-center rounded-md border border-border bg-card p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode("active")}
-              className={cn(
-                "px-2.5 py-1 rounded-xs text-xs font-semibold transition-colors cursor-pointer",
-                viewMode === "active"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              2nd Grade Active
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("archive")}
-              className={cn(
-                "px-2.5 py-1 rounded-xs text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1",
-                viewMode === "archive"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Archive className="h-3 w-3" />
-              Phase-1 Archive
-            </button>
-          </div>
-          {viewMode === "active" && (
-            <>
-              <FilterBar
-                subjects={subjectOptions}
-                selectedSubject={selectedSubjectId}
-                onSubjectChange={handleSubjectChange}
-                topics={topicOptions}
-                selectedTopic={selectedTopicId}
-                onTopicChange={handleTopicChange}
-              />
-              {result && (
-                <div className="inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium bg-muted/80 text-muted-foreground border border-border whitespace-nowrap">
-                  {totalAttemptsCount} {totalAttemptsCount === 1 ? "attempt" : "attempts"}
-                </div>
-              )}
-            </>
+          <FilterBar
+            subjects={subjectOptions}
+            selectedSubject={selectedSubjectId}
+            onSubjectChange={handleSubjectChange}
+            topics={topicOptions}
+            selectedTopic={selectedTopicId}
+            onTopicChange={handleTopicChange}
+          />
+          {result && (
+            <div className="inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium bg-muted/80 text-muted-foreground border border-border whitespace-nowrap">
+              {totalAttemptsCount} {totalAttemptsCount === 1 ? "attempt" : "attempts"}
+            </div>
           )}
         </div>
       </div>
 
-      {viewMode === "archive" ? (
-        <Phase1ArchiveView />
-      ) : (
-        <Card className="p-4 sm:p-5 rounded-md border border-border bg-card shadow-xs min-h-[480px] flex flex-col justify-between">
-        {/* Loading Skeletons */}
+      <Card className="p-4 sm:p-5 rounded-md border border-border bg-card shadow-xs min-h-[480px] flex flex-col justify-between">
         {result === undefined && (
           <div className="space-y-2.5">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -174,7 +129,6 @@ export default function HistoryPage() {
           </div>
         )}
 
-        {/* Empty state */}
         {result !== undefined && filtered.length === 0 && (
           <EmptyState
             icon={ListChecks}
@@ -192,7 +146,6 @@ export default function HistoryPage() {
           />
         )}
 
-        {/* History list */}
         {filtered.length > 0 && (
           <ul className="space-y-2">
             {pageItems.map((attempt: any) => (
@@ -213,7 +166,6 @@ export default function HistoryPage() {
           </ul>
         )}
 
-        {/* Pagination */}
         {result !== undefined && totalPages > 1 && (
           <div className="mt-4 pt-3 border-t border-border/60">
             <Pagination
@@ -226,7 +178,6 @@ export default function HistoryPage() {
           </div>
         )}
       </Card>
-      )}
     </div>
   );
 }

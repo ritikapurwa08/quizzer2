@@ -17,6 +17,9 @@ export interface SortableQuestion {
   id: string;
   year?: number | null;
   exam?: string | null;
+  createdAt?: number | null;
+  updatedAt?: number | null;
+  addedAt?: number | null;
   [key: string]: any;
 }
 
@@ -61,6 +64,13 @@ export function comparePoolQuestions(a: SortableQuestion, b: SortableQuestion): 
     if (bYear !== aYear) {
       return bYear - aYear;
     }
+  }
+
+  // Within same tier & year, sort by latest createdAt/updatedAt timestamp descending
+  const aTs = Number(a.updatedAt || a.createdAt || a.addedAt || 0);
+  const bTs = Number(b.updatedAt || b.createdAt || b.addedAt || 0);
+  if (bTs !== aTs) {
+    return bTs - aTs;
   }
 
   // Deterministic tie-breaker by ID

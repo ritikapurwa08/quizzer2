@@ -27,6 +27,57 @@ function isAnswerAttempted(answer?: { selected?: string | string[] | null } | nu
  * Read-time analytics computation with N+1 caching.
  * Audited for accurate answered vs unanswered question semantics and local calendar date alignment.
  */
+/**
+ * Ultra-lightweight 1-doc reader for /dashboard KPI strip (questionsSolved, accuracy, bookmarks, streak).
+ * Reads a single materialized `dashboardStats` row (~150 bytes) instead of scanning all attempts/topics.
+ */
+export const dashboardSummary = query({
+  args: {},
+  handler: async (ctx) => {
+    let user;
+    try {
+      user = await requireUser(ctx);
+    } catch {
+      return {
+        questionsSolved: 0,
+        overallAccuracy: 0,
+        bookmarkCount: 0,
+        wrongQuestionCount: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        testsAttempted: 0,
+      };
+    }
+
+    const cached = await ctx.db
+      .query("dashboardStats")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+
+    if (cached) {
+      return {
+        questionsSolved: cached.questionsSolved,
+        overallAccuracy: cached.overallAccuracy,
+        bookmarkCount: cached.bookmarkCount,
+        wrongQuestionCount: cached.wrongQuestionCount,
+        currentStreak: cached.currentStreak,
+        bestStreak: cached.bestStreak,
+        testsAttempted: cached.testsAttempted,
+      };
+    }
+
+    return {
+      questionsSolved: 0,
+      overallAccuracy: 0,
+      bookmarkCount: 0,
+      wrongQuestionCount: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+      testsAttempted: 0,
+    };
+  },
+});
+
 export const dashboardStats = query({
   args: {
     rangeDays: v.optional(v.number()),
@@ -88,7 +139,8 @@ export const dashboardStats = query({
     const attempts = await ctx.db
       .query("attempts")
       .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "submitted"))
-      .collect();
+      .order("desc")
+      .take(300);
 
     const testsAttempted = attempts.length;
     let totalCorrect = 0;
@@ -114,23 +166,31 @@ export const dashboardStats = query({
     const overallAccuracy = totalAnswered > 0 ? (totalCorrect / totalAnswered) * 100 : 0;
 
     const attemptedSetIds = Array.from(new Set(attempts.map((a) => a.testSetId)));
-    const [bookmarks, wrongQuestions, allSubjects, allTopics, attemptedTestSets] = await Promise.all([
+    const [bookmarks, wrongQuestions, allSubjects, attemptedTestSets] = await Promise.all([
       ctx.db
         .query("bookmarks")
         .withIndex("by_user", (q) => q.eq("userId", user._id))
-        .collect(),
+        .take(500),
       ctx.db
         .query("wrongQuestions")
         .withIndex("by_user_resolved", (q) => q.eq("userId", user._id).eq("resolved", false))
-        .collect(),
+        .take(500),
       ctx.db.query("subjects").collect(),
-      ctx.db.query("topics").collect(),
       Promise.all(
         attemptedSetIds.map((id) =>
           Promise.resolve(ctx.db.get(id)).catch(() => null) as Promise<Doc<"testSets"> | null>
         )
       ),
     ]);
+
+    const uniqueTopicIds = Array.from(
+      new Set(attemptedTestSets.filter((ts): ts is Doc<"testSets"> => Boolean(ts)).map((ts) => ts.topicId))
+    );
+    const allTopics = (
+      await Promise.all(
+        uniqueTopicIds.map((id) => Promise.resolve(ctx.db.get(id)).catch(() => null) as Promise<Doc<"topics"> | null>)
+      )
+    ).filter((t): t is Doc<"topics"> => Boolean(t));
 
     allSubjects.sort((a, b) => a.order - b.order);
 

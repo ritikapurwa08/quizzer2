@@ -123,7 +123,7 @@ export const listByUser = query({
       .withIndex("by_user_last_missed", (q) => q.eq("userId", user._id))
       .filter((q) => q.eq(q.field("resolved"), false))
       .order("desc")
-      .collect();
+      .take(500);
 
     return wrong.map((w) => ({
       wrongQuestion: w,
@@ -163,7 +163,7 @@ export const listByUserWithMeta = query({
         q.eq("userId", user._id).eq("resolved", false),
       )
       .order("desc")
-      .collect();
+      .take(500);
 
     const subjects = await ctx.db.query("subjects").collect();
     const subMap = new Map<string, { subjectId: string; name: string; nameHindi?: string; count: number }>();

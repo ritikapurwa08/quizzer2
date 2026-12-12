@@ -436,6 +436,8 @@ export function getHydratedPublishedSet(setId: string, fallbackName?: string): H
     (s) =>
       s.id === targetId ||
       s.id === setId ||
+      (s as any).prodId === targetId ||
+      (s as any).prodId === setId ||
       (s as any).legacyId === setId ||
       (s as any).setId === targetId ||
       (s as any)._id === targetId

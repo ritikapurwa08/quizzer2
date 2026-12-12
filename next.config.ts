@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
       "./data/questions/english/marathon_500_questions.json",
       "./data/questions/variants/**/*",
       "./data/sets/*.json",
-      "./data/archive/**/*",
       "./data/audit/**/*",
     ],
   },

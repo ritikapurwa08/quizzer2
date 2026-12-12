@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
+import { rebuildGlobalCatalogSummary } from "./lib/statsHelper";
 
 const WIPEABLE_TABLES = new Set([
   "wrongQuestions",
@@ -20,6 +21,8 @@ const WIPEABLE_TABLES = new Set([
   "topicNotes",
   "quizSets",
   "categories",
+  "publishedQuestions",
+  "unusedQuestionsPool",
 ] as const);
 
 /**
@@ -159,5 +162,18 @@ export const seedTestSetsBatch = mutation({
       insertedMap[item.slugKey] = id;
     }
     return insertedMap;
+  },
+});
+
+/**
+ * Rebuilds the single `globalCatalogSummary` document after batch-seeding sets.
+ */
+export const rebuildCatalogSummary = mutation({
+  args: { adminSecret: v.string() },
+  handler: async (ctx, args) => {
+    if (args.adminSecret !== "quizzer_admin_pool_init_2026") {
+      throw new Error("Unauthorized");
+    }
+    return await rebuildGlobalCatalogSummary(ctx);
   },
 });

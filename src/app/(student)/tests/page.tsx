@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,10 @@ const CET_SECTIONAL_SETS = [
 ];
 
 export default function TestsPage() {
+  const hubLinks = useQuery(api.testSets.specialHubLinks);
+  const marathonSubjectId = hubLinks?.englishSubjectId || EXTRA_CONVEX_IDS.marathonSubjectId;
+  const marathonTopicId = hubLinks?.marathonTopicId || EXTRA_CONVEX_IDS.marathonTopicId;
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto w-full min-w-0 overflow-x-hidden">
       {/* ── Breadcrumb Navigation ── */}
@@ -164,7 +170,7 @@ export default function TestsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* English Marathon Card */}
           <Link
-            href={`/subjects/${EXTRA_CONVEX_IDS.marathonSubjectId}/${EXTRA_CONVEX_IDS.marathonTopicId}`}
+            href={`/subjects/${marathonSubjectId}/${marathonTopicId}`}
             className="block focus-visible:outline-hidden"
           >
             <Card className="p-4 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all rounded-md flex items-center justify-between gap-3 shadow-xs">

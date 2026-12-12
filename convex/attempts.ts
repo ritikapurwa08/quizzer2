@@ -7,6 +7,7 @@ import {
   DEFAULT_MARKS_PER_QUESTION,
   NEGATIVE_PENALTY_RATIO,
 } from "./lib/scoring";
+import { refreshUserDashboardStats } from "./lib/statsHelper";
 
 // Canonical RPSC Exam Standard: 2 marks per question, 1/3 negative marking per incorrect answer.
 export const MARKS_PER_QUESTION = DEFAULT_MARKS_PER_QUESTION;
@@ -274,6 +275,8 @@ export const submit = mutation({
       elapsedSeconds: finalElapsed,
     });
 
+    await refreshUserDashboardStats(ctx, user._id);
+
     return {
       score: scoring.score,
       rawScore: scoring.rawScore,
@@ -350,16 +353,18 @@ export const removeZeroScoreAttempts = mutation({
         return { deletedCount: 0, message: "Attempt not found" };
       }
       await ctx.db.delete(args.attemptId);
+      await refreshUserDashboardStats(ctx, user._id);
       return { deletedCount: 1, message: "Attempt deleted successfully" };
     }
 
-    // Query all submitted attempts for this user
+    // Query submitted attempts for this user (bounded)
     const submittedAttempts = await ctx.db
       .query("attempts")
       .withIndex("by_user_status", (q) =>
         q.eq("userId", user._id).eq("status", "submitted")
       )
-      .collect();
+      .order("desc")
+      .take(200);
 
     let deletedCount = 0;
     for (const a of submittedAttempts) {
@@ -397,7 +402,8 @@ export const removeZeroScoreAttempts = mutation({
       .withIndex("by_user_status", (q) =>
         q.eq("userId", user._id).eq("status", "in_progress")
       )
-      .collect();
+      .order("desc")
+      .take(100);
 
     for (const a of inProgressAttempts) {
       if (args.testSetId && String(a.testSetId) !== String(args.testSetId)) {
@@ -416,6 +422,10 @@ export const removeZeroScoreAttempts = mutation({
         await ctx.db.delete(a._id);
         deletedCount++;
       }
+    }
+
+    if (deletedCount > 0) {
+      await refreshUserDashboardStats(ctx, user._id);
     }
 
     return {
@@ -572,7 +582,7 @@ export const recentByUser = query({
         q.eq("userId", user._id).eq("status", "submitted"),
       )
       .order("desc")
-      .take(100);
+      .take(25);
 
     allSubmitted.sort((a, b) => {
       const timeA = a.submittedAt ?? a.completedAt ?? a._creationTime ?? 0;
@@ -609,7 +619,7 @@ export const listByUser = query({
         q.eq("userId", user._id).eq("status", "submitted"),
       )
       .order("desc")
-      .collect();
+      .take(200);
 
     attempts.sort((a, b) => {
       const timeA = a.submittedAt ?? a.completedAt ?? a._creationTime ?? 0;

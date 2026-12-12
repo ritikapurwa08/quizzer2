@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { Id, Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { requireAdmin, requireUser } from "./lib/permissions";
+import { rebuildGlobalCatalogSummary } from "./lib/statsHelper";
 
 export const listByTopic = query({
   args: {
@@ -50,10 +51,6 @@ export const countsBySubject = query({
 export const completedSetIds = query({
   args: { topicId: v.optional(v.union(v.id("topics"), v.string())) },
   handler: async (ctx, args) => {
-    // Use requireUser() — the canonical user-resolution path used across the
-    // entire backend. The old ctx.auth.getUserIdentity().email lookup was
-    // unreliable: it could silently return [] if the email was missing or
-    // mismatched, causing "Completed" badges to never appear after submission.
     let user;
     try {
       user = await requireUser(ctx);
@@ -61,43 +58,12 @@ export const completedSetIds = query({
       return [] as string[];
     }
 
-    const completedSet = new Set<string>();
-
-    // 1-doc read fast path from pre-computed userDashboardFeed
-    const feed = await ctx.db
-      .query("userDashboardFeed")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .first();
-
-    if (feed && feed.setOverlapMap) {
-      for (const [sId, info] of Object.entries(feed.setOverlapMap as Record<string, any>)) {
-        if (info && info.status === "completed") {
-          completedSet.add(sId);
-        }
-      }
-    }
-
-    // Merge submitted attempts (always authoritative)
-    const recentSubmitted = await ctx.db
-      .query("attempts")
-      .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "submitted"))
-      .order("desc")
-      .take(500);
-
-    for (const a of recentSubmitted) {
-      if (a.testSetId) completedSet.add(a.testSetId as string);
-    }
-
-    if (completedSet.size > 0) {
-      return Array.from(completedSet);
-    }
-
-    // Quota-protected: if topicId is provided, query only sets belonging to this topic
+    // Fast topic-scoped check (reads only sets in this topic instead of hundreds of attempts)
     if (args.topicId) {
       const topicSets = await ctx.db
         .query("testSets")
         .withIndex("by_topic", (q) => q.eq("topicId", args.topicId as any))
-        .collect();
+        .take(100);
 
       const completedIds: string[] = [];
       for (const s of topicSets) {
@@ -117,21 +83,117 @@ export const completedSetIds = query({
     const submitted = await ctx.db
       .query("attempts")
       .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "submitted"))
-      .take(100);
+      .order("desc")
+      .take(150);
 
     return [...new Set(submitted.map((a) => a.testSetId as string))];
   },
 });
 
-/** Site-wide totals: total active practice sets and total questions. */
+/** Site-wide totals from 1-doc globalCatalogSummary (fallback scan if missing). */
 export const siteStats = query({
   args: {},
   handler: async (ctx) => {
+    const summary = await ctx.db
+      .query("globalCatalogSummary")
+      .withIndex("by_singletonKey", (q) => q.eq("singletonKey", "global"))
+      .unique();
+    if (summary) {
+      return { totalSets: summary.totalSets, totalQuestions: summary.totalQuestions };
+    }
     const sets = await ctx.db.query("testSets").collect();
     const activeSets = sets.filter((s) => !s.isArchived);
     const totalSets = activeSets.length;
     const totalQuestions = activeSets.reduce((sum, s) => sum + s.questionCount, 0);
     return { totalSets, totalQuestions };
+  },
+});
+
+/** Resolves live subject/topic Convex IDs for /tests quick cards across dev & prod. */
+export const specialHubLinks = query({
+  args: {},
+  handler: async (ctx) => {
+    const [worldGeoSub, engSub, t36, t37, t38, tCet, tMarathon, tBonus] = await Promise.all([
+      ctx.db.query("subjects").withIndex("by_slug", (q) => q.eq("slug", "world-india-geography")).unique(),
+      ctx.db.query("subjects").withIndex("by_slug", (q) => q.eq("slug", "english")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "india-physical-climate-monsoon")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "india-drainage-rivers")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "india-vegetation-biodiversity-energy")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "cet-10-plus-2-series")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "cet-2026-english-marathon")).unique(),
+      ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "indian-geo-bonus")).unique(),
+    ]);
+
+    return {
+      worldIndiaGeoSubjectId: worldGeoSub?._id ?? null,
+      englishSubjectId: engSub?._id ?? null,
+      topic36Id: t36?._id ?? null,
+      topic37Id: t37?._id ?? null,
+      topic38Id: t38?._id ?? null,
+      cetTopicId: tCet?._id ?? null,
+      marathonTopicId: tMarathon?._id ?? null,
+      bonusTopicId: tBonus?._id ?? null,
+    };
+  },
+});
+
+/** Resolves friendly URL slugs (e.g. cet-final-01, marathon-set-01, indian-geo-bonus-01) to live Convex IDs. */
+export const resolveSlugId = query({
+  args: { slug: v.string() },
+  handler: async (ctx, args): Promise<Id<"testSets"> | null> => {
+    const slug = args.slug.trim().toLowerCase();
+    if (!slug) return null;
+
+    if (slug === "cet-final-01" || slug === "cet-10-plus-2-final-01" || slug === "cet-mock-01") {
+      const t = await ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "cet-10-plus-2-series")).unique();
+      if (!t) return null;
+      const sets = await ctx.db.query("testSets").withIndex("by_topic", (q) => q.eq("topicId", t._id)).collect();
+      return sets.find((s) => /final\s*mock/i.test(s.name))?._id ?? null;
+    }
+
+    const cetPart = slug.match(/^cet-(?:set|part)-(\d+)$/);
+    if (cetPart) {
+      const partNum = parseInt(cetPart[1], 10);
+      const t = await ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "cet-10-plus-2-series")).unique();
+      if (!t) return null;
+      const sets = await ctx.db.query("testSets").withIndex("by_topic", (q) => q.eq("topicId", t._id)).collect();
+      return sets.find((s) => new RegExp(`Part\\s+${partNum}\\b`, "i").test(s.name))?._id ?? null;
+    }
+
+    const marMatch = slug.match(/^marathon-set-(\d+)$/);
+    if (marMatch) {
+      const setNum = parseInt(marMatch[1], 10);
+      const pad = String(setNum).padStart(2, "0");
+      const t = await ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "cet-2026-english-marathon")).unique();
+      if (!t) return null;
+      const sets = await ctx.db.query("testSets").withIndex("by_topic", (q) => q.eq("topicId", t._id)).collect();
+      return sets.find((s) => new RegExp(`Set\\s+0?${setNum}\\b|Set\\s+${pad}\\b`, "i").test(s.name))?._id ?? null;
+    }
+
+    const bonusMatch = slug.match(/^indian-geo-bonus-(\d+)$/);
+    if (bonusMatch) {
+      const orderNum = parseInt(bonusMatch[1], 10);
+      const t = await ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", "indian-geo-bonus")).unique();
+      if (!t) return null;
+      const sets = await ctx.db.query("testSets").withIndex("by_topic", (q) => q.eq("topicId", t._id)).collect();
+      return sets.find((s) => s.order === orderNum)?._id ?? null;
+    }
+
+    const indGeoMatch = slug.match(/^indian-geo-(36|37|38)-set-(\d+)$/);
+    if (indGeoMatch) {
+      const topicSlugMap: Record<string, string> = {
+        "36": "india-physical-climate-monsoon",
+        "37": "india-drainage-rivers",
+        "38": "india-vegetation-biodiversity-energy",
+      };
+      const orderNum = parseInt(indGeoMatch[2], 10);
+      const t = await ctx.db.query("topics").withIndex("by_slug", (q) => q.eq("slug", topicSlugMap[indGeoMatch[1]])).unique();
+      if (!t) return null;
+      const sets = await ctx.db.query("testSets").withIndex("by_topic", (q) => q.eq("topicId", t._id)).collect();
+      return sets.find((s) => s.order === orderNum)?._id ?? null;
+    }
+
+    return null;
   },
 });
 
@@ -178,13 +240,15 @@ export const create = mutation({
       .withIndex("by_topic", (q) => q.eq("topicId", args.topicId))
       .collect();
 
-    return await ctx.db.insert("testSets", {
+    const id = await ctx.db.insert("testSets", {
       topicId: args.topicId,
       name: args.name,
       negativeMarking: args.negativeMarking,
       order: siblings.length,
       questionCount: args.questionCount ?? 0,
     });
+    await rebuildGlobalCatalogSummary(ctx);
+    return id;
   },
 });
 
@@ -222,6 +286,8 @@ export const importTestSet = mutation({
       subTopic: args.subTopic,
     });
 
+    await rebuildGlobalCatalogSummary(ctx);
+
     return {
       testSetId,
       testSetIds: [testSetId],
@@ -256,6 +322,7 @@ export const remove = mutation({
       await requireAdmin(ctx);
     }
     await ctx.db.delete(args.id);
+    await rebuildGlobalCatalogSummary(ctx);
   },
 });
 
@@ -374,12 +441,12 @@ export const nextRecommendedSets = query({
       return true;
     });
 
-    // 2. Fetch submitted attempts (newest first, up to 50 for accurate completion tracking)
+    // 2. Fetch submitted attempts (newest first, up to 25 for lightweight completion tracking)
     const submittedAttempts = await ctx.db
       .query("attempts")
       .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "submitted"))
       .order("desc")
-      .take(50);
+      .take(25);
 
     const completedSetIds = new Set(submittedAttempts.map((a) => a.testSetId as string));
     const addedSetIds = new Set<string>();
@@ -561,17 +628,16 @@ export const nextRecommendedSets = query({
       seenTopics.add(topic._id as string);
     }
 
-    // ── STEP 3: FRESH UNATTEMPTED SETS ACROSS DIVERSE TOPICS ──
+    // ── STEP 3: FRESH UNATTEMPTED SETS ACROSS DIVERSE TOPICS (bounded <= 12 docs) ──
     if (recommendations.length < limit) {
-      const allSubjects = await ctx.db.query("subjects").collect();
-      // Ensure we sample across different subjects (Geography, History, Art & Culture, Polity, English)
+      const allSubjects = await ctx.db.query("subjects").take(9);
       for (const sub of allSubjects) {
         if (recommendations.length >= limit) break;
         const subName = sub.nameHindi || sub.name;
         const topics = await ctx.db
           .query("topics")
           .withIndex("by_subject", (q) => q.eq("subjectId", sub._id))
-          .take(12);
+          .take(2);
 
         for (const t of topics) {
           if (recommendations.length >= limit) break;
@@ -581,7 +647,7 @@ export const nextRecommendedSets = query({
           const sets = await ctx.db
             .query("testSets")
             .withIndex("by_topic", (q) => q.eq("topicId", t._id))
-            .take(6);
+            .take(2);
 
           const candidate = sets.find(
             (s) => !s.isArchived && s.questionCount > 0 && !completedSetIds.has(s._id as string) && !addedSetIds.has(s._id as string)

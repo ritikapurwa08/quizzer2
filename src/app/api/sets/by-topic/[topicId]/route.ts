@@ -73,7 +73,11 @@ export async function GET(
     const sets = getPublishedSetsList();
     const matchingSets = sets.filter((s) => {
       if (s.status === "archived" || s.isArchived) return false;
-      const matchesTopic = (s.topicId === topicId || s.topicId === targetConvexId) || (targetMasterId && String(s.masterTopicId) === targetMasterId);
+      const matchesTopic =
+        s.topicId === topicId ||
+        s.topicId === targetConvexId ||
+        s.prodTopicId === topicId ||
+        (targetMasterId && String(s.masterTopicId) === targetMasterId);
       if (!matchesTopic) return false;
       if (subTopicParam) {
         if (s.subTopicId !== subTopicParam && s.subTopic !== subTopicParam) return false;

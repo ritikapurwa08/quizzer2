@@ -27,7 +27,12 @@ export default function ResultsPage() {
   const router = useRouter();
   const params = useParams<{ testSetId: string }>();
   const rawId = Array.isArray(params?.testSetId) ? params.testSetId[0] : params?.testSetId;
-  const mappedId = rawId ? MARATHON_SLUG_MAP[rawId] || INDIAN_GEO_SLUG_MAP[rawId] : undefined;
+  const isFriendlySlug = Boolean(rawId && /^(cet-|marathon-set-|indian-geo-)/i.test(rawId));
+  const resolvedRemoteSlug = useQuery(
+    api.testSets.resolveSlugId,
+    isFriendlySlug && rawId ? { slug: rawId } : "skip"
+  );
+  const mappedId = resolvedRemoteSlug ?? (rawId ? MARATHON_SLUG_MAP[rawId] || INDIAN_GEO_SLUG_MAP[rawId] : undefined);
   const canonicalRawId = mappedId || rawId;
   const id = (canonicalRawId || "") as Id<"testSets">;
 

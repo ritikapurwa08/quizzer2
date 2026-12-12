@@ -11,6 +11,7 @@ import {
 } from "@/lib/questionPool";
 import { MASTER_TOPICS_LIST } from "@/lib/pool/masterTopics";
 import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
+import { sortPoolQuestions } from "@/lib/pool/sortQuestions";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,8 @@ export async function GET(request: NextRequest) {
         );
         all = all.filter((q) => allowedTopicIds.has(Number(q.masterTopicId || q.topicId)));
       }
+      // Latest exam year & newest questions always first
+      all = sortPoolQuestions(all);
     }
 
     // 2. Filter by question type if requested (e.g. match_following, table, sequence, mcq)
@@ -206,6 +209,7 @@ export async function PUT(request: NextRequest) {
     if (updates.difficulty !== undefined) {
       targetQ.difficulty = updates.difficulty;
     }
+    targetQ.updatedAt = Date.now();
 
     if (updates.type !== undefined) {
       targetQ.type = updates.type;

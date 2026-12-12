@@ -1,68 +1,46 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight, Globe, Layers } from "lucide-react";
-import { INDIAN_GEO_CONVEX_IDS, INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
-
-const CORE_TOPICS = [
-  {
-    id: INDIAN_GEO_CONVEX_IDS.topic36Id,
-    num: "36",
-    title: "भारत: भौतिक विशेषताएं एवं जलवायुतंत्र (मानसून)",
-    meta: "122 Questions · 7 Sets",
-    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic36Id}`,
-  },
-  {
-    id: INDIAN_GEO_CONVEX_IDS.topic37Id,
-    num: "37",
-    title: "भारत: अपवाह तंत्र (नदियाँ)",
-    meta: "45 Questions · 3 Sets",
-    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic37Id}`,
-  },
-  {
-    id: INDIAN_GEO_CONVEX_IDS.topic38Id,
-    num: "38",
-    title: "भारत: प्राकृतिक वनस्पति, जैव विविधता व ऊर्जा संसाधन",
-    meta: "51 Questions · 3 Sets",
-    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic38Id}`,
-  },
-];
+import { INDIAN_GEO_CONVEX_IDS } from "@/lib/indianGeoSlugMap";
 
 const BONUS_SETS = [
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-01"] || "indian-geo-bonus-01",
+    id: "indian-geo-bonus-01",
     name: "कृषि, फसलें एवं मृदा संसाधन — भाग 1",
     section: "Agriculture, Crops & Soils",
     questions: 20,
   },
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-02"] || "indian-geo-bonus-02",
+    id: "indian-geo-bonus-02",
     name: "कृषि, फसलें एवं मृदा संसाधन — भाग 2",
     section: "Agriculture, Crops & Soils",
     questions: 20,
   },
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-03"] || "indian-geo-bonus-03",
+    id: "indian-geo-bonus-03",
     name: "खनिज संसाधन एवं प्रमुख उद्योग — भाग 1",
     section: "Minerals & Major Industries",
     questions: 20,
   },
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-04"] || "indian-geo-bonus-04",
+    id: "indian-geo-bonus-04",
     name: "खनिज संसाधन एवं प्रमुख उद्योग — भाग 2",
     section: "Minerals & Major Industries",
     questions: 13,
   },
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-05"] || "indian-geo-bonus-05",
+    id: "indian-geo-bonus-05",
     name: "परिवहन, बंदरगाह एवं जनसांख्यिकी — भाग 1",
     section: "Transport, Ports & Census",
     questions: 20,
   },
   {
-    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-06"] || "indian-geo-bonus-06",
+    id: "indian-geo-bonus-06",
     name: "परिवहन, बंदरगाह एवं जनसांख्यिकी — भाग 2",
     section: "Transport, Ports & Census",
     questions: 6,
@@ -70,6 +48,36 @@ const BONUS_SETS = [
 ];
 
 export function IndianGeographyTestsSection() {
+  const hubLinks = useQuery(api.testSets.specialHubLinks);
+  const subjectId = hubLinks?.worldIndiaGeoSubjectId || INDIAN_GEO_CONVEX_IDS.subjectId;
+  const topic36Id = hubLinks?.topic36Id || INDIAN_GEO_CONVEX_IDS.topic36Id;
+  const topic37Id = hubLinks?.topic37Id || INDIAN_GEO_CONVEX_IDS.topic37Id;
+  const topic38Id = hubLinks?.topic38Id || INDIAN_GEO_CONVEX_IDS.topic38Id;
+
+  const coreTopics = [
+    {
+      id: topic36Id,
+      num: "36",
+      title: "भारत: भौतिक विशेषताएं एवं जलवायुतंत्र (मानसून)",
+      meta: "122 Questions · 7 Sets",
+      href: `/subjects/${subjectId}/${topic36Id}`,
+    },
+    {
+      id: topic37Id,
+      num: "37",
+      title: "भारत: अपवाह तंत्र (नदियाँ)",
+      meta: "45 Questions · 3 Sets",
+      href: `/subjects/${subjectId}/${topic37Id}`,
+    },
+    {
+      id: topic38Id,
+      num: "38",
+      title: "भारत: प्राकृतिक वनस्पति, जैव विविधता व ऊर्जा संसाधन",
+      meta: "51 Questions · 3 Sets",
+      href: `/subjects/${subjectId}/${topic38Id}`,
+    },
+  ];
+
   return (
     <div className="space-y-5 pt-2 w-full min-w-0">
       {/* ── Core Topics 36, 37, 38 Quick Access ── */}
@@ -80,7 +88,7 @@ export function IndianGeographyTestsSection() {
             भारत का भूगोल — Core Syllabus Topics (36–38)
           </h2>
           <Link
-            href={`/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}`}
+            href={`/subjects/${subjectId}`}
             className="text-xs font-semibold text-primary hover:underline shrink-0"
           >
             Open Subject →
@@ -88,7 +96,7 @@ export function IndianGeographyTestsSection() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {CORE_TOPICS.map((topic) => (
+          {coreTopics.map((topic) => (
             <Link key={topic.id} href={topic.href} className="block focus-visible:outline-hidden">
               <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[6rem] shadow-xs">
                 <div className="space-y-1.5 min-w-0">

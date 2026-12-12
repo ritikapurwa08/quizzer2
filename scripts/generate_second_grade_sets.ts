@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { SECOND_GRADE_TOPICS } from "../src/lib/constants/secondGradeMasterSyllabus";
+import { sortPoolQuestions } from "../src/lib/pool/sortQuestions";
 
 const CWD = process.cwd();
 const SG_DIR = path.join(CWD, "data", "questions", "second-grade");
@@ -73,8 +74,9 @@ function run() {
     const filePath = path.join(SG_DIR, `topic_${String(topic.id).padStart(3, "0")}.json`);
     if (!fs.existsSync(filePath)) continue;
     const raw = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-    const qs: any[] = raw.questions || [];
+    const qs: any[] = sortPoolQuestions(raw.questions || []);
     if (qs.length === 0) continue;
+    raw.questions = qs;
 
     // Compact-minify question files slightly (1-line per file cuts ~35% disk weight cleanly)
     fs.writeFileSync(filePath, JSON.stringify(raw), "utf-8");

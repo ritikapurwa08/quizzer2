@@ -30,21 +30,66 @@ const WIPE_TABLES = [
   "topicNotes",
   "quizSets",
   "categories",
+  "publishedQuestions",
+  "unusedQuestionsPool",
 ];
 
-async function main() {
-  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (!convexUrl) {
-    throw new Error("Missing NEXT_PUBLIC_CONVEX_URL in .env.local");
+const isProd = process.argv.includes("--prod");
+const isCatalogOnly = process.argv.includes("--catalog-only");
+
+const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
+const devClient = !isProd && convexUrl ? new ConvexHttpClient(convexUrl) : null;
+
+async function callMutation<T = any>(fnName: keyof typeof api.migrations, args: Record<string, any>): Promise<T> {
+  if (!isProd) {
+    if (!devClient) throw new Error("Missing NEXT_PUBLIC_CONVEX_URL in .env.local");
+    return await devClient.mutation((api.migrations as any)[fnName], args);
   }
-  const client = new ConvexHttpClient(convexUrl);
-  console.log(`Connecting to Convex deployment: ${convexUrl}`);
+  const proc = Bun.spawnSync(
+    [
+      "bunx",
+      "--bun",
+      "convex",
+      "run",
+      `migrations:${String(fnName)}`,
+      JSON.stringify(args),
+      "--prod",
+      "--codegen=disable",
+      "--typecheck=disable",
+    ],
+    { stdout: "pipe", stderr: "pipe" }
+  );
+  if (proc.exitCode !== 0) {
+    const errText = new TextDecoder().decode(proc.stderr);
+    const outText = new TextDecoder().decode(proc.stdout);
+    throw new Error(`convex run migrations:${String(fnName)} --prod failed (${proc.exitCode}): ${errText}\n${outText}`);
+  }
+  const out = new TextDecoder().decode(proc.stdout).trim();
+  const lines = out.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const jsonStart = lines.findIndex((l) => l.trim().startsWith("{"));
+  const jsonText = jsonStart >= 0 ? lines.slice(jsonStart).join("\n") : out;
+  return JSON.parse(jsonText) as T;
+}
+
+async function main() {
+  const targetLabel = isProd ? "PRODUCTION (--prod)" : `DEV (${convexUrl})`;
+  console.log(`Target Convex deployment: ${targetLabel}`);
+
+  if (isCatalogOnly) {
+    const summary = await callMutation("rebuildCatalogSummary", { adminSecret: ADMIN_SECRET });
+    console.log("Rebuilt globalCatalogSummary:", {
+      totalSets: summary.totalSets,
+      totalQuestions: summary.totalQuestions,
+      subjects: summary.subjectBreakdown?.length,
+    });
+    return;
+  }
 
   // 1. Batched wipe of all quiz/user-progress tables (NEVER touches users/auth)
   for (const table of WIPE_TABLES) {
     let totalDeleted = 0;
     while (true) {
-      const res = await client.mutation(api.migrations.wipeTableBatch, {
+      const res = await callMutation<{ deleted: number; hasMore: boolean }>("wipeTableBatch", {
         adminSecret: ADMIN_SECRET,
         table,
         limit: 350,
@@ -106,14 +151,14 @@ async function main() {
   ];
 
   console.log(`Seeding ${subjectPayload.length} subjects & ${topicPayload.length} topics...`);
-  const { subjectIdsBySlug, topicIdsByMasterId } = await client.mutation(
-    api.migrations.seedSecondGradeStructure,
-    {
-      adminSecret: ADMIN_SECRET,
-      subjects: subjectPayload,
-      topics: topicPayload,
-    }
-  );
+  const { subjectIdsBySlug, topicIdsByMasterId } = await callMutation<{
+    subjectIdsBySlug: Record<string, string>;
+    topicIdsByMasterId: Record<string, string>;
+  }>("seedSecondGradeStructure", {
+    adminSecret: ADMIN_SECRET,
+    subjects: subjectPayload,
+    topics: topicPayload,
+  });
   console.log("Structure seeded:", Object.keys(subjectIdsBySlug).length, "subjects,", Object.keys(topicIdsByMasterId).length, "topics.");
 
   // 3. Load published-sets.json and seed in batches of 75
@@ -145,7 +190,7 @@ async function main() {
       };
     });
 
-    const inserted = await client.mutation(api.migrations.seedTestSetsBatch, {
+    const inserted = await callMutation<Record<string, string>>("seedTestSetsBatch", {
       adminSecret: ADMIN_SECRET,
       sets: batchPayload,
     });
@@ -153,82 +198,82 @@ async function main() {
     console.log(`Seeded sets ${i + 1}..${Math.min(i + BATCH_SIZE, manifests.length)} / ${manifests.length}`);
   }
 
-  // 4. Patch manifests in data/sets/published-sets.json with real Convex IDs
+  // 4. Rebuild 1-doc globalCatalogSummary singleton
+  const summary = await callMutation("rebuildCatalogSummary", { adminSecret: ADMIN_SECRET });
+  console.log("Built globalCatalogSummary:", { totalSets: summary.totalSets, totalQuestions: summary.totalQuestions });
+
+  // 5. Patch manifests in data/sets/published-sets.json
   const updatedManifests = manifests.map((m) => {
-    const convexSetId = slugToConvexId[m.id] || m.id;
-    const convexTopicId = topicIdsByMasterId[String(m.masterTopicId)] || m.topicId;
+    const newSetId = slugToConvexId[m.id] || m.id;
+    const newTopicId = topicIdsByMasterId[String(m.masterTopicId)] || m.topicId;
+    if (isProd) {
+      return {
+        ...m,
+        prodId: newSetId,
+        prodTopicId: newTopicId,
+      };
+    }
     return {
       ...m,
       legacyId: m.legacyId || m.id,
-      id: convexSetId,
-      topicId: convexTopicId,
+      id: newSetId,
+      topicId: newTopicId,
     };
   });
   fs.writeFileSync(setsPath, JSON.stringify(updatedManifests));
 
-  // 5. Write data/sets/topic-id-mapping.json
-  const topicMapPath = path.join(process.cwd(), "data", "sets", "topic-id-mapping.json");
-  fs.writeFileSync(topicMapPath, JSON.stringify(topicIdsByMasterId, null, 2));
+  if (!isProd) {
+    fs.writeFileSync(
+      path.join(process.cwd(), "data", "sets", "topic-id-mapping.json"),
+      JSON.stringify(topicIdsByMasterId, null, 2)
+    );
 
-  // 6. Regenerate src/lib/indianGeoSlugMap.ts
-  const indianGeoSlugEntries: Record<string, string> = {};
-  for (const m of updatedManifests) {
-    const leg = String(m.legacyId || "");
-    if (leg.startsWith("indian-geo-bonus-")) {
-      indianGeoSlugEntries[leg] = m.id;
-    } else if (m.masterTopicId === 36 || m.masterTopicId === 37 || m.masterTopicId === 38) {
-      const partStr = String(m.order || 1).padStart(2, "0");
-      indianGeoSlugEntries[`indian-geo-${m.masterTopicId}-set-${partStr}`] = m.id;
+    const indianGeoSlugEntries: Record<string, string> = {};
+    for (const m of updatedManifests) {
+      const leg = String(m.legacyId || "");
+      if (leg.startsWith("indian-geo-bonus-")) {
+        indianGeoSlugEntries[leg] = m.id;
+      } else if (m.masterTopicId === 36 || m.masterTopicId === 37 || m.masterTopicId === 38) {
+        const partStr = String(m.order || 1).padStart(2, "0");
+        indianGeoSlugEntries[`indian-geo-${m.masterTopicId}-set-${partStr}`] = m.id;
+      }
     }
-  }
-  const indianGeoContent = `// Auto-generated by scripts/sync_second_grade_convex.ts
-export const INDIAN_GEO_SLUG_MAP: Record<string, string> = ${JSON.stringify(indianGeoSlugEntries, null, 2)};
+    fs.writeFileSync(
+      path.join(process.cwd(), "src", "lib", "indianGeoSlugMap.ts"),
+      `// Auto-generated by scripts/sync_second_grade_convex.ts\nexport const INDIAN_GEO_SLUG_MAP: Record<string, string> = ${JSON.stringify(indianGeoSlugEntries, null, 2)};\n\nexport const INDIAN_GEO_CONVEX_IDS = {\n  subjectId: "${subjectIdsBySlug["world-india-geography"]}",\n  topic36Id: "${topicIdsByMasterId["36"]}",\n  topic37Id: "${topicIdsByMasterId["37"]}",\n  topic38Id: "${topicIdsByMasterId["38"]}",\n  bonusTopicId: "${topicIdsByMasterId["103"]}",\n};\n`
+    );
 
-export const INDIAN_GEO_CONVEX_IDS = {
-  subjectId: "${subjectIdsBySlug["world-india-geography"]}",
-  topic36Id: "${topicIdsByMasterId["36"]}",
-  topic37Id: "${topicIdsByMasterId["37"]}",
-  topic38Id: "${topicIdsByMasterId["38"]}",
-  bonusTopicId: "${topicIdsByMasterId["103"]}",
-};
-`;
-  fs.writeFileSync(
-    path.join(process.cwd(), "src", "lib", "indianGeoSlugMap.ts"),
-    indianGeoContent
-  );
-
-  // 7. Regenerate src/lib/marathonSlugMap.ts
-  const marathonSlugEntries: Record<string, string> = {};
-  const marathonIdToSlug: Record<string, string> = {};
-  for (const m of updatedManifests) {
-    const leg = String(m.legacyId || "");
-    if (leg.startsWith("marathon-set-") || leg.startsWith("cet-")) {
-      marathonSlugEntries[leg] = m.id;
-      marathonIdToSlug[m.id] = leg;
+    const marathonSlugEntries: Record<string, string> = {};
+    const marathonIdToSlug: Record<string, string> = {};
+    for (const m of updatedManifests) {
+      if (m.masterTopicId === 101) {
+        const mPart = String(m.name || "").match(/Part\s+(\d+)/i);
+        if (/Final\s*Mock/i.test(String(m.name || ""))) {
+          marathonSlugEntries["cet-final-01"] = m.id;
+          marathonSlugEntries["cet-10-plus-2-final-01"] = m.id;
+          marathonSlugEntries["cet-mock-01"] = m.id;
+          marathonIdToSlug[m.id] = "cet-final-01";
+        } else if (mPart) {
+          const p = mPart[1].padStart(2, "0");
+          marathonSlugEntries[`cet-set-${p}`] = m.id;
+          marathonSlugEntries[`cet-part-${p}`] = m.id;
+          marathonIdToSlug[m.id] = `cet-set-${p}`;
+        }
+      } else if (m.masterTopicId === 102) {
+        const mSet = String(m.name || "").match(/Set\s+(\d+)/i);
+        const num = mSet ? mSet[1].padStart(2, "0") : String(m.order).padStart(2, "0");
+        const slug = `marathon-set-${num}`;
+        marathonSlugEntries[slug] = m.id;
+        marathonIdToSlug[m.id] = slug;
+      }
     }
+    fs.writeFileSync(
+      path.join(process.cwd(), "src", "lib", "marathonSlugMap.ts"),
+      `// Auto-generated by scripts/sync_second_grade_convex.ts\nexport const MARATHON_SLUG_MAP: Record<string, string> = ${JSON.stringify(marathonSlugEntries, null, 2)};\n\nexport const MARATHON_ID_TO_SLUG: Record<string, string> = ${JSON.stringify(marathonIdToSlug, null, 2)};\n\nexport const EXTRA_CONVEX_IDS = {\n  marathonSubjectId: "${subjectIdsBySlug["english"]}",\n  marathonTopicId: "${topicIdsByMasterId["102"]}",\n  cetSubjectId: "${subjectIdsBySlug["world-india-geography"]}",\n  cetTopicId: "${topicIdsByMasterId["101"]}",\n};\n`
+    );
   }
-  if (marathonSlugEntries["cet-final-01"]) {
-    marathonSlugEntries["cet-10-plus-2-final-01"] = marathonSlugEntries["cet-final-01"];
-    marathonSlugEntries["cet-mock-01"] = marathonSlugEntries["cet-final-01"];
-  }
-  const marathonContent = `// Auto-generated by scripts/sync_second_grade_convex.ts
-export const MARATHON_SLUG_MAP: Record<string, string> = ${JSON.stringify(marathonSlugEntries, null, 2)};
 
-export const MARATHON_ID_TO_SLUG: Record<string, string> = ${JSON.stringify(marathonIdToSlug, null, 2)};
-
-export const EXTRA_CONVEX_IDS = {
-  marathonSubjectId: "${subjectIdsBySlug["english"]}",
-  marathonTopicId: "${topicIdsByMasterId["102"]}",
-  cetSubjectId: "${subjectIdsBySlug["world-india-geography"]}",
-  cetTopicId: "${topicIdsByMasterId["101"]}",
-};
-`;
-  fs.writeFileSync(
-    path.join(process.cwd(), "src", "lib", "marathonSlugMap.ts"),
-    marathonContent
-  );
-
-  console.log("ALL DONE! Convex DB & Next.js manifests/slug maps synced cleanly.");
+  console.log(`ALL DONE (${isProd ? "PROD" : "DEV"})!`);
 }
 
 main().catch((err) => {

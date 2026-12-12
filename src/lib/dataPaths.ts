@@ -13,8 +13,7 @@ export const DATA_PATHS = {
   publishedSets: path.join(cwd, "data", "sets", "published-sets.json"),
   topicIdMapping: path.join(cwd, "data", "sets", "topic-id-mapping.json"),
 
-  // Audit, Flags & Phase-1 Prep Archive
+  // Audit & Flags
   auditDir: path.join(cwd, "data", "audit"),
   flaggedQuestions: path.join(cwd, "data", "audit", "flagged-questions.json"),
-  phase1Archive: path.join(cwd, "data", "archive", "phase1-prep-archive.json"),
 };

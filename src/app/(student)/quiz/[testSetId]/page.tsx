@@ -28,16 +28,22 @@ import { INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 
 export default function QuizPage() {
   const { testSetId } = useParams<{ testSetId: string }>();
-  const mappedSlug = MARATHON_SLUG_MAP[testSetId] || INDIAN_GEO_SLUG_MAP[testSetId];
+  const isFriendlySlug = /^(cet-|marathon-set-|indian-geo-)/i.test(testSetId || "");
+  const resolvedRemoteSlug = useQuery(
+    api.testSets.resolveSlugId,
+    isFriendlySlug && testSetId ? { slug: testSetId } : "skip"
+  );
+  const staticSlug = MARATHON_SLUG_MAP[testSetId] || INDIAN_GEO_SLUG_MAP[testSetId];
+  const mappedSlug = resolvedRemoteSlug ?? (isFriendlySlug ? undefined : staticSlug);
   const id = (mappedSlug || testSetId) as Id<"testSets">;
   const router = useRouter();
 
-  // Canonicalize friendly slugs (e.g., marathon-set-01, indian-geo-36-set-01) to real Convex testSet ID
+  // Canonicalize friendly slugs (e.g., marathon-set-01, cet-final-01, indian-geo-bonus-01) to live Convex testSet ID
   useEffect(() => {
-    if (testSetId && mappedSlug) {
-      router.replace(`/quiz/${mappedSlug}`);
+    if (testSetId && resolvedRemoteSlug) {
+      router.replace(`/quiz/${resolvedRemoteSlug}`);
     }
-  }, [testSetId, mappedSlug, router]);
+  }, [testSetId, resolvedRemoteSlug, router]);
 
   const testSet = useQuery(api.testSets.get, { id });
   const {
