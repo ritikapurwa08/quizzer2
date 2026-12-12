@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, Circle, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getSubjectSectionIcon } from "@/components/icons/QuizzerIcons";
+import { SubjectSectionIcon } from "@/components/icons/QuizzerIcons";
 import type { MasterTopicInfo } from "@/lib/pool/masterTopics";
 
 interface TopicChecklistItemProps {
@@ -19,8 +19,6 @@ export function TopicChecklistItem({
   isDone,
   onToggle,
 }: TopicChecklistItemProps) {
-  const SectionIcon = getSubjectSectionIcon(topic.subjectHindi);
-
   return (
     <div
       className={cn(
@@ -53,10 +51,10 @@ export function TopicChecklistItem({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground tabular-nums">
-              #{topic.id.toString().padStart(2, "0")}
+              {`#${topic.id.toString().padStart(2, "0")}`}
             </span>
             <span className="text-[10.5px] font-medium text-muted-foreground flex items-center gap-1 truncate">
-              <SectionIcon className="h-3 w-3 shrink-0" />
+              <SubjectSectionIcon codeOrSlug={topic.subjectHindi} className="h-3 w-3 shrink-0" />
               <span>{topic.subjectHindi}</span>
             </span>
             {isDone && (

@@ -24,6 +24,7 @@ export const setCountsAllSubjects = query({
         .collect();
       let count = 0;
       for (const topic of topics) {
+        if (topic.isArchived) continue;
         const sets = await ctx.db
           .query("testSets")
           .withIndex("by_topic", (q) => q.eq("topicId", topic._id))

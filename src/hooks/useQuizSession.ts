@@ -430,10 +430,10 @@ export function useQuizSession(testSetId: Id<"testSets">, fallbackSetName?: stri
         return next;
       });
       try {
-        await toggleBookmarkRemote({ questionId });
+        await toggleBookmarkRemote({ questionId, testSetId });
       } catch {}
     },
-    [toggleBookmarkRemote]
+    [toggleBookmarkRemote, testSetId]
   );
 
   // 9. Pause handler (supports both Convex and local attempt)

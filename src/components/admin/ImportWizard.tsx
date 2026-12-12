@@ -46,7 +46,6 @@ export function ImportWizard() {
 
   const [localSets, setLocalSets] = useState<Array<{ id: string; name: string }>>([]);
   const importTestSet = useMutation(api.testSets.importTestSet);
-  const seedFixedSyllabus = useMutation(api.seed.seedFixedSyllabus);
 
   const urlMasterTopic = useMemo(() => {
     if (!masterTopicIdParam) return null;
@@ -85,10 +84,6 @@ export function ImportWizard() {
     }
     return merged;
   }, [existingTestSets, localSets]);
-
-  useEffect(() => {
-    if (subjects && subjects.length === 0) seedFixedSyllabus();
-  }, [subjects, seedFixedSyllabus]);
 
   // Initial auto-selection from URL masterTopicId
   const urlInitRef = useRef(false);

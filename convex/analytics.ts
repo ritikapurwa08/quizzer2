@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { requireUser } from "./lib/permissions";
 
 /**
@@ -82,55 +83,7 @@ export const dashboardStats = query({
       };
     }
 
-    // Free-tier protection: 1-document read fast path from pre-computed dashboardStats
-    if (!args.rangeDays) {
-      const fastStats = await ctx.db
-        .query("dashboardStats")
-        .withIndex("by_user", (q) => q.eq("userId", user._id))
-        .first();
-
-      if (fastStats) {
-        const correct = Math.round((fastStats.questionsSolved * fastStats.overallAccuracy) / 100);
-        const incorrect = Math.max(0, fastStats.questionsSolved - correct);
-        return {
-          currentStreak: fastStats.currentStreak,
-          bestStreak: fastStats.bestStreak,
-          testsAttempted: fastStats.testsAttempted,
-          questionsSolved: fastStats.questionsSolved,
-          overallAccuracy: fastStats.overallAccuracy,
-          bookmarkCount: fastStats.bookmarkCount,
-          wrongQuestionCount: fastStats.wrongQuestionCount,
-          dailyProgress: [],
-          hourlyActivity: Array.from({ length: 24 }, (_, h) => ({
-            hour: h,
-            hourLabel: h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`,
-            correct: 0,
-            incorrect: 0,
-            total: 0,
-            tests: 0,
-          })),
-          subjectBreakdown: [],
-          weakSubjects: [],
-          subjectAccuracy: [],
-          answerBreakdown: {
-            correct,
-            incorrect,
-            unanswered: 0,
-            totalQuestions: fastStats.questionsSolved,
-            answeredCount: fastStats.questionsSolved,
-            accuracy: fastStats.overallAccuracy,
-          },
-          recentAttempts: [],
-          insights: {
-            strongestSubject: null,
-            weakestSubject: null,
-            activeDays: fastStats.currentStreak,
-            totalPeriodQuestions: fastStats.questionsSolved,
-            totalPeriodTests: fastStats.testsAttempted,
-          },
-        };
-      }
-    }
+    // Always compute live stats from indexed user tables (prevents stale snapshot drift)
 
     const attempts = await ctx.db
       .query("attempts")
@@ -172,7 +125,11 @@ export const dashboardStats = query({
         .collect(),
       ctx.db.query("subjects").collect(),
       ctx.db.query("topics").collect(),
-      Promise.all(attemptedSetIds.map((id) => ctx.db.get(id))),
+      Promise.all(
+        attemptedSetIds.map((id) =>
+          Promise.resolve(ctx.db.get(id)).catch(() => null) as Promise<Doc<"testSets"> | null>
+        )
+      ),
     ]);
 
     allSubjects.sort((a, b) => a.order - b.order);

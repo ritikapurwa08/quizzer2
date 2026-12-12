@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -10,55 +10,31 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookOpen, ChevronRight, Layers, FileText } from "lucide-react";
 import { getSubjectDisplayName } from "@/lib/utils";
-import { getSubjectSectionIcon } from "@/components/icons/QuizzerIcons";
-import {
-  INDIAN_GEOGRAPHY_SUBJECT,
-  INDIAN_GEOGRAPHY_SUBJECT_ID,
-} from "@/lib/constants/indianGeographyTopics";
+import { SubjectSectionIcon } from "@/components/icons/QuizzerIcons";
+import { SECOND_GRADE_SUBJECTS } from "@/lib/constants/secondGradeMasterSyllabus";
+
+const ORDER_MAP = new Map(SECOND_GRADE_SUBJECTS.map((s) => [s.slug, s]));
 
 export default function SubjectsPage() {
   const subjects = useQuery(api.subjects.list);
   const setCounts = useQuery(api.subjects.setCountsAllSubjects) ?? {};
   const stats = useQuery(api.testSets.siteStats);
 
-  const [localStats, setLocalStats] = useState<{
-    subjectSets: number;
-    subjectQuestions: number;
-    bonusSets: number;
-    bonusQuestions: number;
-  } | null>(null);
-
-  useEffect(() => {
-    fetch("/api/sets/counts")
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.indianGeoStats) {
-          setLocalStats(json.indianGeoStats);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const allSubjects = useMemo(() => {
-    if (!subjects) return undefined;
-    const hasIndianGeo = subjects.some(
-      (s) => s.slug === INDIAN_GEOGRAPHY_SUBJECT.slug || s._id === INDIAN_GEOGRAPHY_SUBJECT_ID
-    );
-    if (hasIndianGeo) return subjects;
-    return [...subjects, INDIAN_GEOGRAPHY_SUBJECT];
+  const { paper1Subjects, paper2Subjects } = useMemo(() => {
+    if (!subjects) return { paper1Subjects: undefined, paper2Subjects: [] };
+    const sorted = [...subjects].sort((a, b) => {
+      const oA = ORDER_MAP.get(a.slug || "")?.order ?? a.order ?? 99;
+      const oB = ORDER_MAP.get(b.slug || "")?.order ?? b.order ?? 99;
+      return oA - oB;
+    });
+    return {
+      paper1Subjects: sorted.filter((s) => (ORDER_MAP.get(s.slug || "")?.paper ?? "paper_1") === "paper_1"),
+      paper2Subjects: sorted.filter((s) => ORDER_MAP.get(s.slug || "")?.paper === "paper_2"),
+    };
   }, [subjects]);
 
-  const effectiveSetCounts = useMemo<Record<string, number>>(() => {
-    return {
-      ...setCounts,
-      [INDIAN_GEOGRAPHY_SUBJECT_ID]:
-        setCounts[INDIAN_GEOGRAPHY_SUBJECT_ID] ?? localStats?.subjectSets ?? 12,
-    };
-  }, [setCounts, localStats]);
-
-  const totalSetsDisplay = (stats?.totalSets ?? 0) + (localStats?.subjectSets ?? 0) + (localStats?.bonusSets ?? 0);
-  const totalQuestionsDisplay =
-    (stats?.totalQuestions ?? 0) + (localStats?.subjectQuestions ?? 0) + (localStats?.bonusQuestions ?? 0);
+  const totalSetsDisplay = stats?.totalSets ?? 0;
+  const totalQuestionsDisplay = stats?.totalQuestions ?? 0;
 
   return (
     <div className="space-y-5">
@@ -86,9 +62,9 @@ export default function SubjectsPage() {
         </Card>
       )}
 
-      {allSubjects === undefined ? (
+      {paper1Subjects === undefined ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {Array.from({ length: 6 }).map((_, i) => (
+          {Array.from({ length: 9 }).map((_, i) => (
             <Card
               key={i}
               className="flex flex-row items-center justify-between p-3.5 border border-border bg-card min-h-[3.5rem] rounded-md shadow-xs"
@@ -104,36 +80,77 @@ export default function SubjectsPage() {
             </Card>
           ))}
         </div>
-      ) : allSubjects.length === 0 ? (
+      ) : paper1Subjects.length === 0 && paper2Subjects.length === 0 ? (
         <EmptyState icon={BookOpen} title="No subjects available" description="No subjects have been created yet." />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {allSubjects.map((s) => {
-            const setCount = effectiveSetCounts[s._id] ?? 0;
-            const SectionIcon = getSubjectSectionIcon(s.slug || s.name);
-            return (
-              <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden">
-                <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs">
-                  <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground shrink-0 group-hover:bg-foreground group-hover:text-background transition-colors duration-200">
-                      <SectionIcon className="h-4.5 w-4.5 transition-colors" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h2 className="font-semibold text-xs sm:text-sm text-foreground transition-colors truncate font-hindi">
-                        {getSubjectDisplayName(s)}
-                      </h2>
-                      {setCount === 0 ? (
-                        <p className="text-xs text-muted-foreground/60 mt-0.5">No sets yet</p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground mt-0.5">{setCount} Practice Sets</p>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground/60 group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-200 shrink-0 ml-2" />
-                </Card>
-              </Link>
-            );
-          })}
+        <div className="space-y-6">
+          <div className="space-y-2.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Paper-I · सामान्य ज्ञान एवं शैक्षिक मनोविज्ञान (Topics 1–56)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {paper1Subjects.map((s) => {
+                const setCount = setCounts[s._id] ?? 0;
+                return (
+                  <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden">
+                    <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs">
+                      <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground shrink-0 group-hover:bg-foreground group-hover:text-background transition-colors duration-200">
+                          <SubjectSectionIcon codeOrSlug={s.slug || s.name} className="h-4.5 w-4.5 transition-colors" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-semibold text-xs sm:text-sm text-foreground transition-colors truncate font-hindi">
+                            {getSubjectDisplayName(s)}
+                          </h3>
+                          {setCount === 0 ? (
+                            <p className="text-xs text-muted-foreground/60 mt-0.5">No sets yet</p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground mt-0.5">{setCount} Practice Sets</p>
+                          )}
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground/60 group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-200 shrink-0 ml-2" />
+                    </Card>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {paper2Subjects.length > 0 && (
+            <div className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Paper-II · English (Topics 57–100)
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {paper2Subjects.map((s) => {
+                  const setCount = setCounts[s._id] ?? 0;
+                  return (
+                    <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden">
+                      <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs">
+                        <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground shrink-0 group-hover:bg-foreground group-hover:text-background transition-colors duration-200">
+                            <SubjectSectionIcon codeOrSlug={s.slug || s.name} className="h-4.5 w-4.5 transition-colors" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-semibold text-xs sm:text-sm text-foreground transition-colors truncate">
+                              {getSubjectDisplayName(s)}
+                            </h3>
+                            {setCount === 0 ? (
+                              <p className="text-xs text-muted-foreground/60 mt-0.5">No sets yet</p>
+                            ) : (
+                              <p className="text-xs text-muted-foreground mt-0.5">{setCount} Practice Sets</p>
+                            )}
+                          </div>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground/60 group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-200 shrink-0 ml-2" />
+                      </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

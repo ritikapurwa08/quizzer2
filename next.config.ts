@@ -3,7 +3,16 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   compress: true,
   outputFileTracingIncludes: {
-    "/api/**/*": ["./data/**/*"],
+    "/api/**/*": [
+      "./data/questions/second-grade/**/*",
+      "./data/questions/extra/**/*",
+      "./data/mock-tests/**/*",
+      "./data/questions/english/marathon_500_questions.json",
+      "./data/questions/variants/**/*",
+      "./data/sets/*.json",
+      "./data/archive/**/*",
+      "./data/audit/**/*",
+    ],
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts"],

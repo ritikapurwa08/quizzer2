@@ -21,18 +21,18 @@ export function SyllabusProgressBanner({
   isClient,
 }: SyllabusProgressBannerProps) {
   const scopeLabel =
-    scope === "rajasthan_gk"
-      ? "Rajasthan GK Total"
-      : scope === "english"
-      ? "English Total"
-      : "Combined Total";
+    scope === "paper_1"
+      ? "Paper-I (Topics 1–56)"
+      : scope === "paper_2"
+      ? "Paper-II (Topics 57–100)"
+      : "2nd Grade Combined";
 
   const progressTitle =
-    scope === "rajasthan_gk"
-      ? "Rajasthan GK Preparation Progress"
-      : scope === "english"
-      ? "English Preparation Progress"
-      : "Total Syllabus Completion";
+    scope === "paper_1"
+      ? "Paper-I (GK & Educational Psychology) Progress"
+      : scope === "paper_2"
+      ? "Paper-II (English Literature, Grammar & ELT) Progress"
+      : "Complete RPSC 2nd Grade Syllabus Completion";
 
   return (
     <Card className="p-4 sm:p-5 rounded-md border border-border shadow-xs bg-card space-y-4">

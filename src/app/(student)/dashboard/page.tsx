@@ -24,19 +24,11 @@ import { ContinuePracticeCard } from "@/components/dashboard/ContinuePracticeCar
 import { SyllabusOverviewCard } from "@/components/dashboard/SyllabusOverviewCard";
 import { ResultHistoryItem } from "@/components/shared/ResultHistoryItem";
 import { EmptyState } from "@/components/shared/EmptyState";
-import {
-  INDIAN_GEOGRAPHY_SUBJECT,
-  INDIAN_GEOGRAPHY_SUBJECT_ID,
-} from "@/lib/constants/indianGeographyTopics";
+import { SECOND_GRADE_SUBJECTS } from "@/lib/constants/secondGradeMasterSyllabus";
 
-const CANONICAL_SUBJECT_ORDER: Record<string, number> = {
-  "rajasthan-general-knowledge-geography": 1,
-  "rajasthan-history": 2,
-  "rajasthan-art-culture": 3,
-  "rajasthan-polity-administration": 4,
-  "english": 5,
-  "indian-geography": 6,
-};
+const CANONICAL_SUBJECT_ORDER: Record<string, number> = Object.fromEntries(
+  SECOND_GRADE_SUBJECTS.map((s) => [s.slug, s.order])
+);
 
 export default function DashboardPage() {
   const me = useQuery(api.users.me);
@@ -46,32 +38,19 @@ export default function DashboardPage() {
   const setCounts = useQuery(api.subjects.setCountsAllSubjects) ?? {};
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const [indianGeoSetCount, setIndianGeoSetCount] = useState<number>(12);
 
   useEffect(() => {
     setMounted(true);
-    fetch("/api/sets/counts")
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.indianGeoStats?.subjectSets !== undefined) {
-          setIndianGeoSetCount(json.indianGeoStats.subjectSets);
-        }
-      })
-      .catch(() => {});
   }, []);
 
   const displayName = me?.name ? me.name.split(" ")[0] : "Student";
 
-  // Canonical subject ordering (including local-first Indian Geography)
+  // Canonical RPSC 2nd Grade ordering (8 Paper-I + 1 Paper-II English)
   const sortedSubjects = useMemo(() => {
     if (!subjects) return [];
-    const hasIndianGeo = subjects.some(
-      (s) => s.slug === INDIAN_GEOGRAPHY_SUBJECT.slug || s._id === INDIAN_GEOGRAPHY_SUBJECT_ID
-    );
-    const merged = hasIndianGeo ? subjects : [...subjects, INDIAN_GEOGRAPHY_SUBJECT];
-    return [...merged].sort((a, b) => {
-      const orderA = CANONICAL_SUBJECT_ORDER[a.slug || ""] ?? 99;
-      const orderB = CANONICAL_SUBJECT_ORDER[b.slug || ""] ?? 99;
+    return [...subjects].sort((a, b) => {
+      const orderA = CANONICAL_SUBJECT_ORDER[a.slug || ""] ?? a.order ?? 99;
+      const orderB = CANONICAL_SUBJECT_ORDER[b.slug || ""] ?? b.order ?? 99;
       return orderA - orderB;
     });
   }, [subjects]);
@@ -211,8 +190,8 @@ export default function DashboardPage() {
         </div>
 
         {subjects === undefined ? (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 9 }).map((_, i) => (
               <Card key={i} className="rounded-md border border-border bg-card p-4 sm:p-4.5 min-h-[105px] flex flex-col justify-between shadow-xs">
                 <div className="flex items-start justify-between">
                   <Skeleton className="h-8 w-20 rounded" />
@@ -223,18 +202,14 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             {sortedSubjects.map((s) => (
               <SubjectCard
                 key={s._id}
                 id={s._id}
                 name={s.name}
                 slug={s.slug}
-                setCount={
-                  s._id === INDIAN_GEOGRAPHY_SUBJECT_ID
-                    ? setCounts[s._id] ?? indianGeoSetCount
-                    : setCounts[s._id] ?? 0
-                }
+                setCount={setCounts[s._id] ?? 0}
               />
             ))}
           </div>
@@ -266,7 +241,7 @@ export default function DashboardPage() {
             <EmptyState
               icon={BookOpen}
               title="No tests attempted yet"
-              description="Start practicing questions from any Rajasthan GK topic above."
+              description="Start practicing questions from RPSC 2nd Grade Paper-I or Paper-II English above."
               className="py-4"
             />
           ) : (
@@ -277,7 +252,7 @@ export default function DashboardPage() {
                     attemptId={a._id}
                     testSetId={a.testSetId}
                     testSetName={a.testSetName}
-                    submittedAt={a.submittedAt ?? a.completedAt ?? a._creationTime ?? Date.now()}
+                    submittedAt={a.submittedAt ?? a.completedAt ?? a._creationTime ?? 0}
                     score={a.score}
                     totalQuestions={a.totalQuestions}
                     answers={a.answers ?? []}

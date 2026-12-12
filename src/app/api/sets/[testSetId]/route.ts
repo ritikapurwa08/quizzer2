@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getHydratedPublishedSet } from "@/lib/questionPool";
 import { MARATHON_SLUG_MAP } from "@/lib/marathonSlugMap";
+import { INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: "Missing testSetId" }, { status: 400 });
     }
 
-    const resolvedId = MARATHON_SLUG_MAP[testSetId] || testSetId;
+    const resolvedId = MARATHON_SLUG_MAP[testSetId] || INDIAN_GEO_SLUG_MAP[testSetId] || testSetId;
     const { searchParams } = new URL(request.url);
     const fallbackName = searchParams.get("name")?.trim() || undefined;
     const set = getHydratedPublishedSet(resolvedId, fallbackName);

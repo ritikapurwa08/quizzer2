@@ -10,12 +10,14 @@ import { FilterBar } from "@/components/shared/FilterBar";
 import { Pagination } from "@/components/shared/Pagination";
 import { ResultHistoryItem } from "@/components/shared/ResultHistoryItem";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
-import { ListChecks } from "lucide-react";
-import { getSubjectDisplayName, getTopicDisplayName } from "@/lib/utils";
+import { ListChecks, Archive } from "lucide-react";
+import { getSubjectDisplayName, getTopicDisplayName, cn } from "@/lib/utils";
+import { Phase1ArchiveView } from "@/components/history/Phase1ArchiveView";
 
 const PAGE_SIZE = 10;
 
 export default function HistoryPage() {
+  const [viewMode, setViewMode] = useState<"active" | "archive">("active");
   const [selectedSubjectId, setSelectedSubjectId] = useState("all");
   const [selectedTopicId, setSelectedTopicId] = useState("all");
   const [page, setPage] = useState(0);
@@ -101,25 +103,59 @@ export default function HistoryPage() {
           </p>
         </div>
 
-        {/* Horizontal Filters in Header */}
+        {/* Mode Switcher & Header Filters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <FilterBar
-            subjects={subjectOptions}
-            selectedSubject={selectedSubjectId}
-            onSubjectChange={handleSubjectChange}
-            topics={topicOptions}
-            selectedTopic={selectedTopicId}
-            onTopicChange={handleTopicChange}
-          />
-          {result && (
-            <div className="inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium bg-muted/80 text-muted-foreground border border-border whitespace-nowrap">
-              {totalAttemptsCount} {totalAttemptsCount === 1 ? "attempt" : "attempts"}
-            </div>
+          <div className="inline-flex items-center rounded-md border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("active")}
+              className={cn(
+                "px-2.5 py-1 rounded-xs text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "active"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              2nd Grade Active
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("archive")}
+              className={cn(
+                "px-2.5 py-1 rounded-xs text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1",
+                viewMode === "archive"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Archive className="h-3 w-3" />
+              Phase-1 Archive
+            </button>
+          </div>
+          {viewMode === "active" && (
+            <>
+              <FilterBar
+                subjects={subjectOptions}
+                selectedSubject={selectedSubjectId}
+                onSubjectChange={handleSubjectChange}
+                topics={topicOptions}
+                selectedTopic={selectedTopicId}
+                onTopicChange={handleTopicChange}
+              />
+              {result && (
+                <div className="inline-flex items-center px-2.5 py-1.5 rounded-md text-xs font-medium bg-muted/80 text-muted-foreground border border-border whitespace-nowrap">
+                  {totalAttemptsCount} {totalAttemptsCount === 1 ? "attempt" : "attempts"}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      <Card className="p-4 sm:p-5 rounded-md border border-border bg-card shadow-xs min-h-[480px] flex flex-col justify-between">
+      {viewMode === "archive" ? (
+        <Phase1ArchiveView />
+      ) : (
+        <Card className="p-4 sm:p-5 rounded-md border border-border bg-card shadow-xs min-h-[480px] flex flex-col justify-between">
         {/* Loading Skeletons */}
         {result === undefined && (
           <div className="space-y-2.5">
@@ -165,7 +201,7 @@ export default function HistoryPage() {
                   attemptId={attempt._id}
                   testSetId={attempt.testSetId}
                   testSetName={attempt.testSetName}
-                  submittedAt={attempt.submittedAt ?? attempt.completedAt ?? attempt._creationTime ?? Date.now()}
+                  submittedAt={attempt.submittedAt ?? attempt.completedAt ?? attempt._creationTime ?? 0}
                   score={attempt.score}
                   totalQuestions={attempt.totalQuestions}
                   answers={attempt.answers ?? []}
@@ -190,6 +226,7 @@ export default function HistoryPage() {
           </div>
         )}
       </Card>
+      )}
     </div>
   );
 }

@@ -113,6 +113,7 @@ export const toggle = mutation({
     questionId: v.string(),
     topicId: v.optional(v.union(v.id("topics"), v.string())),
     subjectId: v.optional(v.union(v.id("subjects"), v.string())),
+    testSetId: v.optional(v.union(v.id("testSets"), v.string())),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -128,8 +129,32 @@ export const toggle = mutation({
       return { bookmarked: false };
     }
 
-    const insertSubjectId = args.subjectId && args.subjectId.length === 32 ? (args.subjectId as Id<"subjects">) : undefined;
-    const insertTopicId = args.topicId && args.topicId.length === 32 ? (args.topicId as Id<"topics">) : undefined;
+    let insertSubjectId =
+      args.subjectId && args.subjectId.length === 32 ? (args.subjectId as Id<"subjects">) : undefined;
+    let insertTopicId =
+      args.topicId && args.topicId.length === 32 ? (args.topicId as Id<"topics">) : undefined;
+
+    if ((!insertSubjectId || !insertTopicId) && args.testSetId) {
+      try {
+        const ts = (await ctx.db.get(args.testSetId as any)) as { topicId?: Id<"topics"> } | null;
+        if (ts?.topicId) {
+          insertTopicId = insertTopicId ?? ts.topicId;
+          const topic = (await ctx.db.get(ts.topicId)) as { subjectId?: Id<"subjects"> } | null;
+          if (topic?.subjectId) {
+            insertSubjectId = insertSubjectId ?? topic.subjectId;
+          }
+        }
+      } catch {}
+    }
+
+    if (insertTopicId && !insertSubjectId) {
+      try {
+        const topic = (await ctx.db.get(insertTopicId)) as { subjectId?: Id<"subjects"> } | null;
+        if (topic?.subjectId) {
+          insertSubjectId = topic.subjectId;
+        }
+      } catch {}
+    }
 
     await ctx.db.insert("bookmarks", {
       userId: user._id,

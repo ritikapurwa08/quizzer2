@@ -77,12 +77,12 @@ export const completedSetIds = query({
       }
     }
 
-    // Always merge recent submitted attempts so newly completed sets show "Completed" immediately
+    // Merge submitted attempts (always authoritative)
     const recentSubmitted = await ctx.db
       .query("attempts")
       .withIndex("by_user_status", (q) => q.eq("userId", user._id).eq("status", "submitted"))
       .order("desc")
-      .take(100);
+      .take(500);
 
     for (const a of recentSubmitted) {
       if (a.testSetId) completedSet.add(a.testSetId as string);
@@ -127,20 +127,6 @@ export const completedSetIds = query({
 export const siteStats = query({
   args: {},
   handler: async (ctx) => {
-    // Free-tier defense: 1-document read fast path from globalCatalogSummary
-    const summary = await ctx.db
-      .query("globalCatalogSummary")
-      .withIndex("by_singletonKey", (q) => q.eq("singletonKey", "global"))
-      .first();
-
-    if (summary) {
-      return {
-        totalSets: summary.totalSets,
-        totalQuestions: summary.totalQuestions,
-      };
-    }
-
-    // Fallback if not yet seeded
     const sets = await ctx.db.query("testSets").collect();
     const activeSets = sets.filter((s) => !s.isArchived);
     const totalSets = activeSets.length;
@@ -545,7 +531,12 @@ export const nextRecommendedSets = query({
     // ── STEP 3: ADDITIONAL IN-PROGRESS ATTEMPTS (If slots remain) ──
     for (const inProgress of inProgressAttempts) {
       if (recommendations.length >= 3) break;
-      const testSet = await ctx.db.get(inProgress.testSetId);
+      let testSet: Doc<"testSets"> | null = null;
+      try {
+        testSet = (await ctx.db.get(inProgress.testSetId as any)) as Doc<"testSets"> | null;
+      } catch {
+        testSet = null;
+      }
       if (!testSet || testSet.isArchived || addedSetIds.has(testSet._id as string)) continue;
       const topic = await ctx.db.get(testSet.topicId);
       if (!topic || seenTopics.has(topic._id as string)) continue;

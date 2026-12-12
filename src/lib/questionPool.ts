@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { DATA_PATHS } from "@/lib/dataPaths";
 import { MARATHON_SLUG_MAP } from "@/lib/marathonSlugMap";
+import { INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 import { enrichQuestionStructure } from "@/lib/matchQuestionParser";
 import { healOptionText } from "@/lib/optionTextHealer";
 
@@ -48,24 +49,9 @@ export interface HydratedSet extends Omit<SetManifest, "questionIds"> {
 let _questionIndex: Map<string, any> | null = null;
 let _gkQuestionsCache: any[] | null = null;
 let _allQuestionsCache: any[] | null = null;
-let _idMappingCache: Record<string, string> | null = null;
 let _publishedManifestsCache: SetManifest[] | null = null;
 let _publishedManifestsMtime = 0;
 let _variantsMapCache: Map<string, any[]> | null = null;
-
-function getIdMapping(): Record<string, string> {
-  if (_idMappingCache) return _idMappingCache;
-  if (fs.existsSync(DATA_PATHS.idMapping)) {
-    try {
-      _idMappingCache = JSON.parse(fs.readFileSync(DATA_PATHS.idMapping, "utf-8"));
-    } catch {
-      _idMappingCache = {};
-    }
-  } else {
-    _idMappingCache = {};
-  }
-  return _idMappingCache || {};
-}
 
 function getVariantsMap(): Map<string, any[]> {
   if (_variantsMapCache) return _variantsMapCache;
@@ -193,99 +179,58 @@ export function buildQuestionIndex(): Map<string, any> {
   const allGk: any[] = [];
   const allList: any[] = [];
 
-  // 1. Index 55 Rajasthan GK topic files
-  const gkDir = DATA_PATHS.gkTopicsDir;
-  if (fs.existsSync(gkDir)) {
-    const files = fs.readdirSync(gkDir).filter((f) => f.endsWith(".json"));
-    // Sort topic_01 to topic_55 numerically
-    files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const registerQuestion = (q: any, trackPaper1Gk: boolean) => {
+    const qId = q.id || q.canonicalId || q._id;
+    const key = qId ? String(qId) : "";
+    if (key && index.has(key)) return;
+    if (trackPaper1Gk) allGk.push(q);
+    allList.push(q);
+    if (key) {
+      index.set(key, q);
+      index.set(key.toLowerCase(), q);
+    }
+    if (q.convexId) {
+      index.set(String(q.convexId), q);
+    }
+  };
 
+  // 1. Index Canonical Second Grade 1-100 topic files (Paper-I: 1-56, Paper-II English: 57-100)
+  const sgDir = DATA_PATHS.secondGradeDir;
+  if (fs.existsSync(sgDir)) {
+    const files = fs.readdirSync(sgDir).filter((f) => f.endsWith(".json"));
+    files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     for (const file of files) {
       try {
-        const filePath = path.join(gkDir, file);
+        const filePath = path.join(sgDir, file);
         const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
         const list: any[] = Array.isArray(data) ? data : data.questions || [];
+        const topicNum = Number(data.masterTopicId || 0);
+        const isPaper1 = topicNum >= 1 && topicNum <= 56;
         for (const q of list) {
-          allGk.push(q);
-          allList.push(q);
-          const qId = q.id || q.canonicalId;
-          if (qId) {
-            index.set(String(qId), q);
-            index.set(String(qId).toLowerCase(), q);
+          if (!q.masterTopicId && topicNum > 0) {
+            q.masterTopicId = topicNum;
           }
-          if (q.convexId) {
-            index.set(String(q.convexId), q);
-          }
-        }
-
-        // Also index archived variants for historical attempt resolution without bloating active pool
-        const archived: any[] = Array.isArray(data.archivedVariants) ? data.archivedVariants : [];
-        for (const q of archived) {
-          const qId = q.id || q.canonicalId;
-          if (qId) {
-            index.set(String(qId), q);
-            index.set(String(qId).toLowerCase(), q);
-          }
-          if (q.convexId) {
-            index.set(String(q.convexId), q);
-          }
+          registerQuestion(q, isPaper1);
         }
       } catch (err) {
-        console.error(`Failed to load ${file}:`, err);
+        console.error(`Failed to load Second Grade file ${file}:`, err);
       }
     }
   }
 
-  // 1.5 Index Indian Geography topic files
-  const indianGkDir = DATA_PATHS.indianGkDir;
-  if (fs.existsSync(indianGkDir)) {
-    const indianFiles = fs.readdirSync(indianGkDir).filter((f) => f.endsWith(".json"));
-    indianFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-    for (const file of indianFiles) {
+  // 2. Index Extra / CET / Bonus pools
+  const extraDir = DATA_PATHS.extraDir;
+  if (fs.existsSync(extraDir)) {
+    const extraFiles = fs.readdirSync(extraDir).filter((f) => f.endsWith(".json"));
+    for (const file of extraFiles) {
       try {
-        const filePath = path.join(indianGkDir, file);
-        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+        const data = JSON.parse(fs.readFileSync(path.join(extraDir, file), "utf-8"));
         const list: any[] = Array.isArray(data) ? data : data.questions || [];
         for (const q of list) {
-          allList.push(q);
-          const qId = q.id || q.canonicalId;
-          if (qId) {
-            index.set(String(qId), q);
-            index.set(String(qId).toLowerCase(), q);
-          }
-          if (q.convexId) {
-            index.set(String(q.convexId), q);
-          }
+          registerQuestion(q, false);
         }
       } catch (err) {
-        console.error(`Failed to load Indian GK file ${file}:`, err);
-      }
-    }
-  }
-
-  // 2. Index English topic files
-  const engTopicsDir = path.join(DATA_PATHS.englishDir, "topics");
-  if (fs.existsSync(engTopicsDir)) {
-    const engFiles = fs.readdirSync(engTopicsDir).filter((f) => f.endsWith(".json"));
-    for (const file of engFiles) {
-      try {
-        const filePath = path.join(engTopicsDir, file);
-        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-        const list: any[] = Array.isArray(data) ? data : data.questions || [];
-        for (const q of list) {
-          allList.push(q);
-          const qId = q.id || q.canonicalId;
-          if (qId) {
-            index.set(String(qId), q);
-            index.set(String(qId).toLowerCase(), q);
-          }
-          if (q.convexId) {
-            index.set(String(q.convexId), q);
-          }
-        }
-      } catch (err) {
-        console.error(`Failed to load English file ${file}:`, err);
+        console.error(`Failed to load extra file ${file}:`, err);
       }
     }
   }
@@ -298,12 +243,7 @@ export function buildQuestionIndex(): Map<string, any> {
       const sets: any[] = data.sets || [];
       for (const s of sets) {
         for (const q of s.questions || []) {
-          allList.push(q);
-          const qId = q.id || q.canonicalId;
-          if (qId) {
-            index.set(String(qId), q);
-            index.set(String(qId).toLowerCase(), q);
-          }
+          registerQuestion(q, false);
         }
       }
     } catch (err) {
@@ -311,7 +251,7 @@ export function buildQuestionIndex(): Map<string, any> {
     }
   }
 
-  // 4. Index Mock Tests & CET questions
+  // 5. Index Mock Tests & CET questions
   const mockDir = path.join(process.cwd(), "data", "mock-tests");
   if (fs.existsSync(mockDir)) {
     try {
@@ -325,12 +265,7 @@ export function buildQuestionIndex(): Map<string, any> {
               const data = JSON.parse(fs.readFileSync(path.join(subDirPath, file), "utf-8"));
               const list: any[] = data.questions || [];
               for (const q of list) {
-                allList.push(q);
-                const qId = q.id || q.canonicalId || q._id;
-                if (qId) {
-                  index.set(String(qId), q);
-                  index.set(String(qId).toLowerCase(), q);
-                }
+                registerQuestion(q, false);
               }
             } catch (err) {
               console.error(`Failed to load mock questions from ${file}:`, err);
@@ -352,16 +287,7 @@ export function buildQuestionIndex(): Map<string, any> {
 export function getAuthoritativeQuestion(idOrKey: string): any | null {
   if (!idOrKey) return null;
   const index = buildQuestionIndex();
-  const direct = index.get(idOrKey) || index.get(idOrKey.toLowerCase());
-  if (direct) return direct;
-
-  const idMap = getIdMapping();
-  const mapped = idMap[idOrKey];
-  if (mapped) {
-    return index.get(mapped) || index.get(mapped.toLowerCase()) || null;
-  }
-
-  return null;
+  return index.get(idOrKey) || index.get(idOrKey.toLowerCase()) || null;
 }
 
 export function getAllGkQuestions(): any[] {
@@ -403,25 +329,18 @@ export function invalidateQuestionPoolCache(): void {
   _questionIndex = null;
   _gkQuestionsCache = null;
   _allQuestionsCache = null;
-  _idMappingCache = null;
   _publishedManifestsCache = null;
   _variantsMapCache = null;
 }
 
 export function hydrateSet(manifest: SetManifest): HydratedSet {
   const index = buildQuestionIndex();
-  const idMap = getIdMapping();
 
   const qIds = manifest.questionIds || [];
   const hydratedQuestions: HydratedQuestion[] = [];
 
   qIds.forEach((rawId, i) => {
-    let rawQ = index.get(rawId) || index.get(rawId.toLowerCase());
-    if (!rawQ && idMap[rawId]) {
-      const canonical = idMap[rawId];
-      rawQ = index.get(canonical) || index.get(canonical.toLowerCase());
-    }
-
+    const rawQ = index.get(rawId) || index.get(rawId.toLowerCase());
     if (rawQ) {
       hydratedQuestions.push(normalizeQuestion(rawQ, i));
     }
@@ -511,10 +430,15 @@ export function listMockTestSummaries(): any[] {
 }
 
 export function getHydratedPublishedSet(setId: string, fallbackName?: string): HydratedSet | null {
-  const targetId = MARATHON_SLUG_MAP[setId] || setId;
+  const targetId = MARATHON_SLUG_MAP[setId] || INDIAN_GEO_SLUG_MAP[setId] || setId;
   const manifests = getPublishedManifests();
   let match = manifests.find(
-    (s) => s.id === targetId || s.id === setId || (s as any).setId === targetId || (s as any)._id === targetId
+    (s) =>
+      s.id === targetId ||
+      s.id === setId ||
+      (s as any).legacyId === setId ||
+      (s as any).setId === targetId ||
+      (s as any)._id === targetId
   );
 
   if (!match && fallbackName) {

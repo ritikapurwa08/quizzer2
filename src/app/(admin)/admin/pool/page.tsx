@@ -421,7 +421,9 @@ export default function AdminPoolOverviewPage() {
             <div className="text-2xl sm:text-3xl font-black text-foreground tabular-nums">
               {summary.totalPoolQuestions.toLocaleString()}
             </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Across 47 canonical topics</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Across {summary.totalMasterTopics} topics ({summary.totalSubjects} subjects)
+            </p>
           </div>
         </Card>
 
@@ -572,7 +574,7 @@ export default function AdminPoolOverviewPage() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              All {summary.totalPoolQuestions.toLocaleString()} questions are organized across 47 master topics strictly aligned with the official RPSC 2nd Grade syllabus contract. Clutter, science & tech, and extraneous budget topics have been eliminated.
+              All {summary.totalPoolQuestions.toLocaleString()} questions are organized across {summary.totalSubjects} subjects ({summary.totalMasterTopics} topics: Rajasthan GK, English Paper-II &amp; Indian Geography) cleanly aligned with RPSC exam standards.
             </p>
 
             {showContractInfo && (
@@ -728,8 +730,8 @@ export default function AdminPoolOverviewPage() {
               <SelectValue placeholder="Sort By" />
             </SelectTrigger>
             <SelectContent className="bg-popover border-border">
-              <SelectItem value="id_asc">Topic # (1 to 47)</SelectItem>
-              <SelectItem value="id_desc">Topic # (47 to 1)</SelectItem>
+              <SelectItem value="id_asc">Topic # (Ascending)</SelectItem>
+              <SelectItem value="id_desc">Topic # (Descending)</SelectItem>
               <SelectItem value="pool_desc">Largest Pool (Questions)</SelectItem>
               <SelectItem value="remaining_desc">Most Unused Questions</SelectItem>
               <SelectItem value="progress_desc">Completion Progress (%)</SelectItem>

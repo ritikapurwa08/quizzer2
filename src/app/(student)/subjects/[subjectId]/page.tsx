@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "convex/react";
@@ -17,11 +17,6 @@ import {
 import { Id } from "../../../../../convex/_generated/dataModel";
 import { api } from "../../../../../convex/_generated/api";
 import { cn, getSubjectDisplayName, getTopicDisplayName, containsDevanagari } from "@/lib/utils";
-import {
-  INDIAN_GEOGRAPHY_SUBJECT,
-  INDIAN_GEOGRAPHY_SUBJECT_ID,
-  INDIAN_GEOGRAPHY_TOPICS,
-} from "@/lib/constants/indianGeographyTopics";
 
 function CollapsibleDescription({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -52,57 +47,18 @@ function CollapsibleDescription({ text }: { text: string }) {
 
 export default function SubjectDetailPage() {
   const { subjectId } = useParams<{ subjectId: string }>();
-  const isLocalIndianGeo = subjectId === INDIAN_GEOGRAPHY_SUBJECT_ID;
   const id = subjectId as Id<"subjects">;
 
-  const remoteSubject = useQuery(api.subjects.get, isLocalIndianGeo ? "skip" : { id });
-  const remoteTopics = useQuery(api.topics.listBySubject, isLocalIndianGeo ? "skip" : { subjectId: id });
-  const setCounts = useQuery(api.testSets.countsBySubject, isLocalIndianGeo ? "skip" : { subjectId: id }) ?? {};
-  const progressMap = useQuery(api.topics.progressBySubject, isLocalIndianGeo ? "skip" : { subjectId: id }) ?? {};
-
-  const [localTopicCounts, setLocalTopicCounts] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    fetch("/api/sets/counts")
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.topicCounts) {
-          setLocalTopicCounts(json.topicCounts);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const subject = isLocalIndianGeo ? INDIAN_GEOGRAPHY_SUBJECT : remoteSubject;
-  const topics = useMemo(() => {
-    if (isLocalIndianGeo) {
-      return INDIAN_GEOGRAPHY_TOPICS.map((t) => ({
-        _id: t.id,
-        name: t.name,
-        nameHindi: t.nameHindi,
-        slug: t.slug,
-        order: t.order,
-      }));
-    }
-    return remoteTopics;
-  }, [isLocalIndianGeo, remoteTopics]);
-
-  const effectiveCounts = useMemo(() => {
-    const res: Record<string, number> = { ...setCounts };
-    for (const [tId, count] of Object.entries(localTopicCounts)) {
-      res[tId] = Math.max(res[tId] ?? 0, count);
-    }
-    return res;
-  }, [setCounts, localTopicCounts]);
+  const subject = useQuery(api.subjects.get, { id });
+  const topics = useQuery(api.topics.listBySubject, { subjectId: id });
+  const setCounts = useQuery(api.testSets.countsBySubject, { subjectId: id }) ?? {};
+  const progressMap = useQuery(api.topics.progressBySubject, { subjectId: id }) ?? {};
 
   const subjectTitle = getSubjectDisplayName(subject) || "Subject";
 
   const totalQuizSets = useMemo(() => {
-    if (isLocalIndianGeo && topics) {
-      return topics.reduce((acc, t) => acc + (effectiveCounts[t._id] ?? 0), 0);
-    }
-    return Object.values(effectiveCounts).reduce((acc, curr) => acc + curr, 0);
-  }, [isLocalIndianGeo, topics, effectiveCounts]);
+    return Object.values(setCounts).reduce((acc, curr) => acc + curr, 0);
+  }, [setCounts]);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -162,11 +118,12 @@ export default function SubjectDetailPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {topics.map((t, index) => {
-              const setCount = effectiveCounts[t._id] ?? 0;
+              const setCount = setCounts[t._id] ?? 0;
               const progress = progressMap[t._id];
               const isCompleted = progress?.status === "completed";
               const isInProgress = progress?.status === "in_progress";
-              const displayBadgeNumber = isLocalIndianGeo ? t.order : index + 1;
+              const mId = (t as any).masterTopicId;
+              const displayBadgeNumber = typeof mId === "number" ? mId : index + 1;
 
               return (
                 <Link key={t._id} href={`/subjects/${subjectId}/${t._id}`} className="block focus-visible:outline-hidden">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAllGkQuestions, invalidateQuestionPoolCache } from "@/lib/questionPool";
+import { getAllQuestions, invalidateQuestionPoolCache } from "@/lib/questionPool";
 
 export const dynamic = "force-dynamic";
 
@@ -12,13 +12,21 @@ export async function GET(request: NextRequest) {
     if (page === 0) {
       invalidateQuestionPoolCache();
     }
-    const gkOnly = getAllGkQuestions();
+    const rawAll = getAllQuestions();
+    const seen = new Set<string>();
+    const allPool: any[] = [];
+    for (const q of rawAll) {
+      const id = String(q.id || q.canonicalId || q._id || "").trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      allPool.push(q);
+    }
 
     const start = page * pageSize;
-    const slice = gkOnly.slice(start, start + pageSize);
+    const slice = allPool.slice(start, start + pageSize);
 
     const mapped = slice.map((q: any) => ({
-      id: String(q.id),
+      id: String(q.id || q.canonicalId || q._id),
       masterTopicId: Number(q.masterTopicId) || 0,
       masterTopic: q.masterTopic || q.topic || "",
       question: q.questionText || q.question || "",
@@ -38,7 +46,7 @@ export async function GET(request: NextRequest) {
       success: true,
       page,
       pageSize,
-      total: gkOnly.length,
+      total: allPool.length,
       questions: mapped,
     });
   } catch (err: any) {

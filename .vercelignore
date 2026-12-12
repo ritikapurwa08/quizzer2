@@ -1,0 +1,4 @@
+# Keep Vercel deployment & serverless bundle ultra-slim
+*.pdf
+tmp/
+.gemini/

@@ -5,7 +5,6 @@ import { MASTER_TOPICS_LIST } from "@/lib/pool/masterTopics";
 import { DATA_PATHS } from "@/lib/dataPaths";
 import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
 import { comparePoolQuestions } from "@/lib/pool/sortQuestions";
-import { hasConvexBackup, getBackupExistingQuestionIds } from "@/lib/convex-backup";
 import { healOptionText } from "@/lib/optionTextHealer";
 import {
   matchesSubTopic,
@@ -96,7 +95,7 @@ export async function GET(request: NextRequest) {
 
     const padSet = String(setNumber).padStart(3, "0");
 
-    const isEnglish = masterTopicId >= 56 && masterTopicId <= 88;
+    const isEnglish = masterTopicId >= 57 && masterTopicId <= 100;
     const projectRoot = process.cwd();
 
     // Support both topic-01 and topic-1 folder naming conventions

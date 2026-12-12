@@ -17,6 +17,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { IndianGeographyTestsSection } from "@/components/tests/IndianGeographyTestsSection";
+import { EXTRA_CONVEX_IDS } from "@/lib/marathonSlugMap";
 
 const CET_SECTIONAL_SETS = [
   { id: "cet-set-01", name: "Part 1 — Art, Culture & Computer", questions: "Q.1 – 20", section: "Rajasthan Culture & IT" },
@@ -163,7 +164,7 @@ export default function TestsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* English Marathon Card */}
           <Link
-            href="/subjects/k97dhqwj29j3cgm6wj9ngkyg3x8gr3yg/kh7b51w8xzbz3s6wx6437zzhg18gs4zm"
+            href={`/subjects/${EXTRA_CONVEX_IDS.marathonSubjectId}/${EXTRA_CONVEX_IDS.marathonTopicId}`}
             className="block focus-visible:outline-hidden"
           >
             <Card className="p-4 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all rounded-md flex items-center justify-between gap-3 shadow-xs">
@@ -190,10 +191,10 @@ export default function TestsPage() {
                   RPSC Master Syllabus
                 </Badge>
                 <h4 className="font-bold text-sm text-foreground">
-                  Rajasthan GK Topic Practice
+                  All Subjects Topic Practice
                 </h4>
                 <p className="text-xs text-muted-foreground">
-                  47 Master topics across Geography, History, Culture & Polity.
+                  Paper-I (56 Topics across 8 Subjects) &amp; Paper-II English (44 Topics).
                 </p>
               </div>
               <ChevronRight className="h-5 w-5 text-muted-foreground/60 shrink-0" />

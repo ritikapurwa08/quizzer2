@@ -21,17 +21,14 @@ import { formatScore } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 import { ArrowLeft } from "lucide-react";
 import { MARATHON_SLUG_MAP } from "@/lib/marathonSlugMap";
-import {
-  INDIAN_GEOGRAPHY_SUBJECT,
-  getIndianGeoTopicById,
-  isIndianGeoTopicId,
-} from "@/lib/constants/indianGeographyTopics";
+import { INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 
 export default function ResultsPage() {
   const router = useRouter();
   const params = useParams<{ testSetId: string }>();
   const rawId = Array.isArray(params?.testSetId) ? params.testSetId[0] : params?.testSetId;
-  const canonicalRawId = rawId && MARATHON_SLUG_MAP[rawId] ? MARATHON_SLUG_MAP[rawId] : rawId;
+  const mappedId = rawId ? MARATHON_SLUG_MAP[rawId] || INDIAN_GEO_SLUG_MAP[rawId] : undefined;
+  const canonicalRawId = mappedId || rawId;
   const id = (canonicalRawId || "") as Id<"testSets">;
 
   // ── Local state — declared first so localSetMeta can inform queries ──
@@ -553,8 +550,8 @@ export default function ResultsPage() {
       <PdfReportErrorBoundary>
         <PrintableAssessmentReport
           testSetName={effectiveSet?.name || "Assessment Report"}
-          subjectName={subject?.name || (isIndianGeoTopicId(topicId) ? INDIAN_GEOGRAPHY_SUBJECT.name : undefined)}
-          topicName={topic?.name || getIndianGeoTopicById(topicId || "")?.name}
+          subjectName={subject?.name}
+          topicName={topic?.name}
           score={attempt.score ?? 0}
           totalQuestions={totalQCount}
           correctCount={correctCount}

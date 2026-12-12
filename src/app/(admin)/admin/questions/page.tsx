@@ -52,14 +52,14 @@ import { healOptionText } from "@/lib/optionTextHealer";
 import { useToast } from "@/components/ui/Toast";
 import { generateGeminiReauditPrompt } from "@/lib/geminiReauditPrompt";
 
+import { SECOND_GRADE_SUBJECTS } from "@/lib/constants/secondGradeMasterSyllabus";
+
 const SUBJECT_OPTIONS = [
   { value: "all", label: "All Subjects (सभी विषय)" },
-  { value: "राजस्थान सामान्य ज्ञान एवं भूगोल", label: "राजस्थान सामान्य ज्ञान एवं भूगोल (15 Topics)" },
-  { value: "राजस्थान का इतिहास", label: "राजस्थान का इतिहास (10 Topics)" },
-  { value: "राजस्थान कला एवं संस्कृति", label: "राजस्थान कला एवं संस्कृति (15 Topics)" },
-  { value: "राजस्थान राजव्यवस्था एवं प्रशासन", label: "राजस्थान राजव्यवस्था एवं प्रशासन (15 Topics)" },
-  { value: "English", label: "English (Paper-II)" },
-  { value: "भारत का भूगोल", label: "भारत का भूगोल (Indian Geography)" },
+  ...SECOND_GRADE_SUBJECTS.map((s) => ({
+    value: s.nameHindi,
+    label: `${s.nameHindi} (${s.topicRange[1] - s.topicRange[0] + 1} Topics)`,
+  })),
 ];
 
 const QUESTION_TYPE_OPTIONS = [

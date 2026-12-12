@@ -24,18 +24,20 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { MARATHON_SLUG_MAP } from "@/lib/marathonSlugMap";
+import { INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 
 export default function QuizPage() {
   const { testSetId } = useParams<{ testSetId: string }>();
-  const id = (MARATHON_SLUG_MAP[testSetId] || testSetId) as Id<"testSets">;
+  const mappedSlug = MARATHON_SLUG_MAP[testSetId] || INDIAN_GEO_SLUG_MAP[testSetId];
+  const id = (mappedSlug || testSetId) as Id<"testSets">;
   const router = useRouter();
 
-  // Canonicalize friendly slugs (e.g., marathon-set-01) to real Convex testSet ID
+  // Canonicalize friendly slugs (e.g., marathon-set-01, indian-geo-36-set-01) to real Convex testSet ID
   useEffect(() => {
-    if (testSetId && MARATHON_SLUG_MAP[testSetId]) {
-      router.replace(`/quiz/${MARATHON_SLUG_MAP[testSetId]}`);
+    if (testSetId && mappedSlug) {
+      router.replace(`/quiz/${mappedSlug}`);
     }
-  }, [testSetId, router]);
+  }, [testSetId, mappedSlug, router]);
 
   const testSet = useQuery(api.testSets.get, { id });
   const {

@@ -13,28 +13,36 @@ import { api } from "../../../convex/_generated/api";
 import { getSubjectDisplayName, getTopicDisplayName } from "@/lib/utils";
 import { TopicSubTopicFilter } from "@/components/syllabus/TopicSubTopicFilter";
 import { TopicSetsGrid } from "@/components/syllabus/TopicSetsGrid";
-import {
-  INDIAN_GEOGRAPHY_SUBJECT,
-  INDIAN_GEOGRAPHY_SUBJECT_ID,
-  getIndianGeoTopicById,
-} from "@/lib/constants/indianGeographyTopics";
+import { INDIAN_GEO_CONVEX_IDS } from "@/lib/indianGeoSlugMap";
+
+const LEGACY_TOPIC_TO_CONVEX: Record<string, string> = {
+  "indian-geo-36": INDIAN_GEO_CONVEX_IDS.topic36Id,
+  "indian-geo-37": INDIAN_GEO_CONVEX_IDS.topic37Id,
+  "indian-geo-38": INDIAN_GEO_CONVEX_IDS.topic38Id,
+  "indian-geo-bonus": INDIAN_GEO_CONVEX_IDS.bonusTopicId,
+};
 
 export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: string }) {
   const { subjectId, topicId } = useParams<{ subjectId: string; topicId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const indianTopic = getIndianGeoTopicById(topicId);
-  const isLocalIndianGeo = subjectId === INDIAN_GEOGRAPHY_SUBJECT_ID || Boolean(indianTopic);
+  const mappedLegacyTopicId = LEGACY_TOPIC_TO_CONVEX[topicId];
+
+  useEffect(() => {
+    if (mappedLegacyTopicId && INDIAN_GEO_CONVEX_IDS.subjectId) {
+      router.replace(`/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${mappedLegacyTopicId}`);
+    }
+  }, [mappedLegacyTopicId, router]);
 
   const sId = subjectId as Id<"subjects">;
   const tId = topicId as Id<"topics">;
 
   const activeSubTopic = forcedSubTopicId || searchParams.get("subTopic") || "all";
 
-  const remoteSubject = useQuery(api.subjects.get, isLocalIndianGeo ? "skip" : { id: sId });
-  const remoteTopic = useQuery(api.topics.get, isLocalIndianGeo ? "skip" : { id: tId });
-  const testSets = useQuery(api.testSets.listByTopic, isLocalIndianGeo ? "skip" : { topicId: tId });
+  const subject = useQuery(api.subjects.get, mappedLegacyTopicId ? "skip" : { id: sId });
+  const topic = useQuery(api.topics.get, mappedLegacyTopicId ? "skip" : { id: tId });
+  const testSets = useQuery(api.testSets.listByTopic, mappedLegacyTopicId ? "skip" : { topicId: tId });
   const completedIds = useQuery(api.testSets.completedSetIds, { topicId: tId }) ?? [];
   const historyResult = useQuery(api.attempts.historyByUser, {
     paginationOpts: { numItems: 100, cursor: null },
@@ -130,9 +138,7 @@ export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: strin
     return Array.from(subMap.values());
   }, [allTopicSets]);
 
-  const topicProgress = useQuery(api.topics.getProgress, isLocalIndianGeo ? "skip" : { topicId: tId });
-  const subject = isLocalIndianGeo ? INDIAN_GEOGRAPHY_SUBJECT : remoteSubject;
-  const topic = indianTopic ?? remoteTopic;
+  const topicProgress = useQuery(api.topics.getProgress, mappedLegacyTopicId ? "skip" : { topicId: tId });
 
   const displayedSets = useMemo(() => {
     if (!activeSubTopic || activeSubTopic === "all") {
@@ -197,7 +203,7 @@ export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: strin
         onSelect={handleSubTopicChange}
       />
 
-      {!isLocalLoaded && !isLocalIndianGeo && testSets === undefined && (
+      {!isLocalLoaded && testSets === undefined && (
         <div className="space-y-3">
           <Skeleton className="h-4 w-36 rounded" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -214,7 +220,7 @@ export function TopicDetailView({ forcedSubTopicId }: { forcedSubTopicId?: strin
         </div>
       )}
 
-      {isLocalLoaded && (testSets !== undefined || isLocalIndianGeo) && displayedSets.length === 0 && (
+      {isLocalLoaded && testSets !== undefined && displayedSets.length === 0 && (
         <EmptyState
           icon={FileText}
           title="No practice sets found for this section"

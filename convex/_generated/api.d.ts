@@ -10,7 +10,6 @@
 
 import type * as analytics from "../analytics.js";
 import type * as attempts from "../attempts.js";
-import type * as audit from "../audit.js";
 import type * as auth from "../auth.js";
 import type * as bookmarks from "../bookmarks.js";
 import type * as flaggedQuestions from "../flaggedQuestions.js";
@@ -19,7 +18,6 @@ import type * as lib_permissions from "../lib/permissions.js";
 import type * as lib_scoring from "../lib/scoring.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as migrations from "../migrations.js";
-import type * as seed from "../seed.js";
 import type * as subjects from "../subjects.js";
 import type * as testSets from "../testSets.js";
 import type * as topics from "../topics.js";
@@ -35,7 +33,6 @@ import type {
 declare const fullApi: ApiFromModules<{
   analytics: typeof analytics;
   attempts: typeof attempts;
-  audit: typeof audit;
   auth: typeof auth;
   bookmarks: typeof bookmarks;
   flaggedQuestions: typeof flaggedQuestions;
@@ -44,7 +41,6 @@ declare const fullApi: ApiFromModules<{
   "lib/scoring": typeof lib_scoring;
   "lib/validators": typeof lib_validators;
   migrations: typeof migrations;
-  seed: typeof seed;
   subjects: typeof subjects;
   testSets: typeof testSets;
   topics: typeof topics;

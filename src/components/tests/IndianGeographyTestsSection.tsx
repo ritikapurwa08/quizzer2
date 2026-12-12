@@ -4,64 +4,65 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ChevronRight, Globe, Layers } from "lucide-react";
+import { INDIAN_GEO_CONVEX_IDS, INDIAN_GEO_SLUG_MAP } from "@/lib/indianGeoSlugMap";
 
 const CORE_TOPICS = [
   {
-    id: "indian-geo-36",
+    id: INDIAN_GEO_CONVEX_IDS.topic36Id,
     num: "36",
     title: "भारत: भौतिक विशेषताएं एवं जलवायुतंत्र (मानसून)",
-    meta: "119 Questions · 6 Sets",
-    href: "/subjects/indian-geography/indian-geo-36",
+    meta: "122 Questions · 7 Sets",
+    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic36Id}`,
   },
   {
-    id: "indian-geo-37",
+    id: INDIAN_GEO_CONVEX_IDS.topic37Id,
     num: "37",
     title: "भारत: अपवाह तंत्र (नदियाँ)",
     meta: "45 Questions · 3 Sets",
-    href: "/subjects/indian-geography/indian-geo-37",
+    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic37Id}`,
   },
   {
-    id: "indian-geo-38",
+    id: INDIAN_GEO_CONVEX_IDS.topic38Id,
     num: "38",
     title: "भारत: प्राकृतिक वनस्पति, जैव विविधता व ऊर्जा संसाधन",
     meta: "51 Questions · 3 Sets",
-    href: "/subjects/indian-geography/indian-geo-38",
+    href: `/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}/${INDIAN_GEO_CONVEX_IDS.topic38Id}`,
   },
 ];
 
 const BONUS_SETS = [
   {
-    id: "indian-geo-bonus-01",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-01"] || "indian-geo-bonus-01",
     name: "कृषि, फसलें एवं मृदा संसाधन — भाग 1",
     section: "Agriculture, Crops & Soils",
     questions: 20,
   },
   {
-    id: "indian-geo-bonus-02",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-02"] || "indian-geo-bonus-02",
     name: "कृषि, फसलें एवं मृदा संसाधन — भाग 2",
     section: "Agriculture, Crops & Soils",
     questions: 20,
   },
   {
-    id: "indian-geo-bonus-03",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-03"] || "indian-geo-bonus-03",
     name: "खनिज संसाधन एवं प्रमुख उद्योग — भाग 1",
     section: "Minerals & Major Industries",
     questions: 20,
   },
   {
-    id: "indian-geo-bonus-04",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-04"] || "indian-geo-bonus-04",
     name: "खनिज संसाधन एवं प्रमुख उद्योग — भाग 2",
     section: "Minerals & Major Industries",
     questions: 13,
   },
   {
-    id: "indian-geo-bonus-05",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-05"] || "indian-geo-bonus-05",
     name: "परिवहन, बंदरगाह एवं जनसांख्यिकी — भाग 1",
     section: "Transport, Ports & Census",
     questions: 20,
   },
   {
-    id: "indian-geo-bonus-06",
+    id: INDIAN_GEO_SLUG_MAP["indian-geo-bonus-06"] || "indian-geo-bonus-06",
     name: "परिवहन, बंदरगाह एवं जनसांख्यिकी — भाग 2",
     section: "Transport, Ports & Census",
     questions: 6,
@@ -79,7 +80,7 @@ export function IndianGeographyTestsSection() {
             भारत का भूगोल — Core Syllabus Topics (36–38)
           </h2>
           <Link
-            href="/subjects/indian-geography"
+            href={`/subjects/${INDIAN_GEO_CONVEX_IDS.subjectId}`}
             className="text-xs font-semibold text-primary hover:underline shrink-0"
           >
             Open Subject →

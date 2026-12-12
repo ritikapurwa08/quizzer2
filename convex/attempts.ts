@@ -562,30 +562,7 @@ export const recentByUser = query({
     }
     const limit = args.limit ?? 5;
 
-    // Free-tier defense: 1-document read fast path from pre-computed userDashboardFeed
-    const feed = await ctx.db
-      .query("userDashboardFeed")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .first();
-
-    if (feed && feed.recentAttempts && feed.recentAttempts.length > 0) {
-      return feed.recentAttempts.slice(0, limit).map((a) => ({
-        _id: a.attemptId as any,
-        userId: user._id,
-        testSetId: a.testSetId as any,
-        testSetName: a.testSetName,
-        score: a.score,
-        totalQuestions: a.totalQuestions,
-        submittedAt: a.submittedAt,
-        completedAt: a.submittedAt,
-        status: "submitted" as const,
-        correctCount: a.correctCount,
-        accuracy: a.accuracy,
-        answers: [],
-      }));
-    }
-
-    // Query submitted attempts.
+    // Query latest submitted attempts directly from indexed attempts table (always up-to-date)
     // Note: by_user_status orders by _creationTime desc, but a resumed attempt may have an older
     // _creationTime despite being submitted recently. We fetch submitted attempts, sort strictly by
     // submittedAt/completedAt desc, and take limit.
@@ -607,7 +584,12 @@ export const recentByUser = query({
 
     const withSetNames = await Promise.all(
       sorted.map(async (a) => {
-        const testSet = await ctx.db.get(a.testSetId);
+        let testSet: Doc<"testSets"> | null = null;
+        try {
+          testSet = (await ctx.db.get(a.testSetId as any)) as Doc<"testSets"> | null;
+        } catch {
+          testSet = null;
+        }
         return { ...a, testSetName: testSet?.name ?? "अभ्यास सेट" };
       }),
     );
@@ -637,7 +619,12 @@ export const listByUser = query({
 
     const withSetNames = await Promise.all(
       attempts.map(async (a) => {
-        const testSet = await ctx.db.get(a.testSetId);
+        let testSet: Doc<"testSets"> | null = null;
+        try {
+          testSet = (await ctx.db.get(a.testSetId as any)) as Doc<"testSets"> | null;
+        } catch {
+          testSet = null;
+        }
         return { ...a, testSetName: testSet?.name ?? "अभ्यास सेट" };
       }),
     );
@@ -690,7 +677,12 @@ export const historyByUser = query({
       pageSlice.map(async (a) => {
         const tsId = a.testSetId as string;
         if (!testSetCache.has(tsId)) {
-          const ts = await ctx.db.get(a.testSetId);
+          let ts: Doc<"testSets"> | null = null;
+          try {
+            ts = (await ctx.db.get(a.testSetId as any)) as Doc<"testSets"> | null;
+          } catch {
+            ts = null;
+          }
           testSetCache.set(tsId, ts ? { name: ts.name, topicId: ts.topicId as string } : null);
         }
         const testSet = testSetCache.get(tsId);

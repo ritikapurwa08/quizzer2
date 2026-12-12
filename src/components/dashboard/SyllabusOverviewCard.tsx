@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ListChecks, ArrowRight, Target } from "lucide-react";
 
-const STORAGE_KEY = "quizzer_syllabus_completed_v2";
-const RAJASTHAN_GK_TOTAL_TOPICS = 47;
+const STORAGE_KEY = "quizzer_syllabus_completed_v3";
+const SECOND_GRADE_TOTAL_TOPICS = 100;
 
 export function SyllabusOverviewCard() {
   const [completedCount, setCompletedCount] = useState<number>(0);
@@ -21,11 +21,11 @@ export function SyllabusOverviewCard() {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          // Count only completed topics within the 55 Rajasthan GK syllabus scope (IDs 1-55)
-          const validRajasthanGkCompleted = parsed
+          // Count only completed topics within the 100-topic 2nd Grade syllabus scope
+          const validCompleted = parsed
             .map(Number)
-            .filter((id) => !isNaN(id) && id >= 1 && id <= RAJASTHAN_GK_TOTAL_TOPICS);
-          setCompletedCount(new Set(validRajasthanGkCompleted).size);
+            .filter((id) => !isNaN(id) && id >= 1 && id <= SECOND_GRADE_TOTAL_TOPICS);
+          setCompletedCount(new Set(validCompleted).size);
         }
       }
     } catch {
@@ -34,8 +34,8 @@ export function SyllabusOverviewCard() {
   }, []);
 
   const percent =
-    RAJASTHAN_GK_TOTAL_TOPICS > 0
-      ? Math.round((completedCount / RAJASTHAN_GK_TOTAL_TOPICS) * 100)
+    SECOND_GRADE_TOTAL_TOPICS > 0
+      ? Math.round((completedCount / SECOND_GRADE_TOTAL_TOPICS) * 100)
       : 0;
 
   return (
@@ -52,7 +52,7 @@ export function SyllabusOverviewCard() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Track your exam coverage across all 47 canonical Rajasthan GK master topics.
+            Track your exam coverage across all 100 canonical RPSC 2nd Grade master topics (Paper-I &amp; Paper-II).
           </p>
         </div>
 
@@ -68,10 +68,10 @@ export function SyllabusOverviewCard() {
         <div className="flex items-center justify-between text-xs mb-1.5">
           <span className="text-muted-foreground font-medium flex items-center gap-1.5">
             <Target className="h-3.5 w-3.5 text-primary" />
-            Rajasthan GK Preparation Progress
+            2nd Grade Master Syllabus Progress
           </span>
           <span className="font-bold text-foreground tabular-nums">
-            {isMounted ? `${completedCount} of ${RAJASTHAN_GK_TOTAL_TOPICS} topics` : "Loading..."}
+            {isMounted ? `${completedCount} of ${SECOND_GRADE_TOTAL_TOPICS} topics` : "Loading..."}
             <span className="ml-1.5 text-primary font-bold">({isMounted ? percent : 0}%)</span>
           </span>
         </div>

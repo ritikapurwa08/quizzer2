@@ -48,7 +48,7 @@ export function SyllabusFilterControls({
               : "bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60"
           )}
         >
-          <span>All Topics</span>
+          <span>All Master Topics</span>
           <span
             className={cn(
               "text-[10px] px-1.5 py-0.2 rounded-md font-bold",
@@ -57,53 +57,53 @@ export function SyllabusFilterControls({
                 : "bg-muted text-muted-foreground"
             )}
           >
-            80
+            100
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => onScopeChange("rajasthan_gk")}
+          onClick={() => onScopeChange("paper_1")}
           className={cn(
             "whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer select-none flex items-center gap-2 border border-border",
-            scope === "rajasthan_gk"
+            scope === "paper_1"
               ? "bg-primary text-primary-foreground border-primary shadow-xs font-bold"
               : "bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60"
           )}
         >
-          <span>राजस्थान GK (Paper-I)</span>
+          <span>Paper-I (GK &amp; Psychology)</span>
           <span
             className={cn(
               "text-[10px] px-1.5 py-0.2 rounded-md font-bold",
-              scope === "rajasthan_gk"
+              scope === "paper_1"
                 ? "bg-primary-foreground/20 text-primary-foreground"
                 : "bg-muted text-muted-foreground"
             )}
           >
-            47
+            56
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => onScopeChange("english")}
+          onClick={() => onScopeChange("paper_2")}
           className={cn(
             "whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer select-none flex items-center gap-2 border border-border",
-            scope === "english"
+            scope === "paper_2"
               ? "bg-primary text-primary-foreground border-primary shadow-xs font-bold"
               : "bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60"
           )}
         >
-          <span>English (Paper-II)</span>
+          <span>Paper-II (English)</span>
           <span
             className={cn(
               "text-[10px] px-1.5 py-0.2 rounded-md font-bold",
-              scope === "english"
+              scope === "paper_2"
                 ? "bg-primary-foreground/20 text-primary-foreground"
                 : "bg-muted text-muted-foreground"
             )}
           >
-            33
+            44
           </span>
         </button>
       </div>

@@ -11,8 +11,8 @@ import {
   type StatusFilter,
   type SyllabusScope,
   STORAGE_KEY,
-  RAJASTHAN_GK_SECTIONS,
-  ENGLISH_SECTIONS,
+  PAPER_1_SECTIONS,
+  PAPER_2_SECTIONS,
 } from "./syllabusTypes";
 import { SyllabusProgressBanner } from "./SyllabusProgressBanner";
 import { SyllabusFilterControls } from "./SyllabusFilterControls";
@@ -26,7 +26,7 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
   const [completedTopicIds, setCompletedTopicIds] = useState<Set<number>>(new Set());
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [scope, setScope] = useState<SyllabusScope>("rajasthan_gk");
+  const [scope, setScope] = useState<SyllabusScope>("all");
   const [selectedSection, setSelectedSection] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [isClient, setIsClient] = useState(false);
@@ -83,11 +83,11 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
 
   // Topics within the currently selected scope
   const scopedTopics = useMemo(() => {
-    if (scope === "rajasthan_gk") {
-      return MASTER_TOPICS_LIST.filter((t) => t.id <= 47);
+    if (scope === "paper_1") {
+      return MASTER_TOPICS_LIST.filter((t) => t.id >= 1 && t.id <= 56);
     }
-    if (scope === "english") {
-      return MASTER_TOPICS_LIST.filter((t) => t.id >= 56 && t.id <= 88);
+    if (scope === "paper_2") {
+      return MASTER_TOPICS_LIST.filter((t) => t.id >= 57 && t.id <= 100);
     }
     return MASTER_TOPICS_LIST;
   }, [scope]);
@@ -102,9 +102,13 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
 
   // Active section tabs based on scope
   const sectionTabs = useMemo(() => {
-    if (scope === "rajasthan_gk") return RAJASTHAN_GK_SECTIONS;
-    if (scope === "english") return ENGLISH_SECTIONS;
-    return [{ id: "all", title: "All 88 Topics", count: 88 }];
+    if (scope === "paper_1") return PAPER_1_SECTIONS;
+    if (scope === "paper_2") return PAPER_2_SECTIONS;
+    return [
+      { id: "all", title: `All ${MASTER_TOPICS_LIST.length} Topics`, count: MASTER_TOPICS_LIST.length },
+      ...PAPER_1_SECTIONS.filter((s) => s.id !== "all"),
+      { id: "english", title: "English (Paper-II)", count: 44, minId: 57, maxId: 100 },
+    ];
   }, [scope]);
 
   // Filter topics
@@ -121,17 +125,11 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
 
       // 2. Section filter
       if (selectedSection !== "all") {
-        if (scope === "rajasthan_gk") {
-          const targetSec = RAJASTHAN_GK_SECTIONS.find((s) => s.id === selectedSection);
-          if (targetSec?.match && !topic.subjectHindi.includes(targetSec.match)) {
+        const activeTabs = scope === "paper_2" ? PAPER_2_SECTIONS : sectionTabs;
+        const targetSec = activeTabs.find((s) => s.id === selectedSection);
+        if (targetSec && "minId" in targetSec && "maxId" in targetSec && targetSec.minId && targetSec.maxId) {
+          if (topic.id < targetSec.minId || topic.id > targetSec.maxId) {
             return false;
-          }
-        } else if (scope === "english") {
-          const targetSec = ENGLISH_SECTIONS.find((s) => s.id === selectedSection);
-          if (targetSec?.minId && targetSec?.maxId) {
-            if (topic.id < targetSec.minId || topic.id > targetSec.maxId) {
-              return false;
-            }
           }
         }
       }
@@ -143,7 +141,7 @@ export function SyllabusTracker({ isStandalonePage = true }: SyllabusTrackerProp
 
       return true;
     });
-  }, [scopedTopics, searchQuery, selectedSection, statusFilter, completedTopicIds, scope]);
+  }, [scopedTopics, searchQuery, selectedSection, statusFilter, completedTopicIds, scope, sectionTabs]);
 
   return (
     <div className="space-y-5">

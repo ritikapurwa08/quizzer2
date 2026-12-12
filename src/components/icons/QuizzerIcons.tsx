@@ -335,6 +335,29 @@ export function CardWeakAreasIcon({ className, ...props }: IconProps) {
   );
 }
 
+/** Section F: Indian Geography */
+export function SectionFIndianGeographyIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("h-5 w-5 shrink-0", className)}
+      {...props}
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19" />
+      <path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19Z" />
+      <path d="M4.5 7.5c2.2 1 4.8 1.5 7.5 1.5s5.3-.5 7.5-1.5" />
+      <path d="M4.5 16.5c2.2-1 4.8-1.5 7.5-1.5s5.3.5 7.5 1.5" />
+    </svg>
+  );
+}
+
 /**
  * Returns the customized SVG icon component corresponding to a subject or section code.
  */
@@ -342,21 +365,57 @@ export function getSubjectSectionIcon(codeOrSlug?: string): React.ComponentType<
   if (!codeOrSlug) return SectionAGeographyIcon;
   const s = codeOrSlug.toLowerCase();
 
-  if (s === "a" || s.includes("geography") || s.includes("bhugol") || s.includes("भूगोल")) {
+  if (s === "d" || s.includes("polity") || s.includes("rajvyavastha") || s.includes("राजव्यवस्था") || s.includes("प्रशासन") || s.includes("economy") || s.includes("अर्थ")) {
+    return SectionDPolityIcon;
+  }
+  if (s === "f" || s.includes("world") || s.includes("indian") || s.includes("विश्व") || s.includes("भारत")) {
+    return SectionFIndianGeographyIcon;
+  }
+  if (s === "a" || s.includes("geo") || s.includes("bhugol") || s.includes("भूगोल")) {
     return SectionAGeographyIcon;
   }
-  if (s === "b" || s.includes("history") || s.includes("itihas") || s.includes("इतिहास")) {
+  if (s === "b" || s.includes("hist") || s.includes("itihas") || s.includes("इतिहास")) {
     return SectionBHistoryIcon;
   }
-  if (s === "c" || s.includes("culture") || s.includes("kala") || s.includes("कला") || s.includes("संस्कृति")) {
+  if (s === "c" || s.includes("art") || s.includes("culture") || s.includes("kala") || s.includes("कला") || s.includes("संस्कृति")) {
     return SectionCCultureIcon;
   }
-  if (s === "d" || s.includes("polity") || s.includes("rajvyavastha") || s.includes("राजव्यवस्था") || s.includes("प्रशासन")) {
-    return SectionDPolityIcon;
+  if (s.includes("psy") || s.includes("मनोविज्ञान") || s.includes("current") || s.includes("समसामयिक")) {
+    return CardWeakAreasIcon;
   }
   if (s === "e" || s.includes("english") || s.includes("अंग्रेजी")) {
     return SectionEEnglishIcon;
   }
 
   return SectionAGeographyIcon;
+}
+
+/** Direct JSX icon component safe under React Compiler static-component checks. */
+export function SubjectSectionIcon({
+  codeOrSlug,
+  className,
+  ...props
+}: IconProps & { codeOrSlug?: string }) {
+  const s = (codeOrSlug || "").toLowerCase();
+
+  if (s === "d" || s.includes("polity") || s.includes("rajvyavastha") || s.includes("राजव्यवस्था") || s.includes("प्रशासन") || s.includes("economy") || s.includes("अर्थ")) {
+    return <SectionDPolityIcon className={className} {...props} />;
+  }
+  if (s === "f" || s.includes("world") || s.includes("indian") || s.includes("विश्व") || s.includes("भारत")) {
+    return <SectionFIndianGeographyIcon className={className} {...props} />;
+  }
+  if (s === "b" || s.includes("hist") || s.includes("itihas") || s.includes("इतिहास")) {
+    return <SectionBHistoryIcon className={className} {...props} />;
+  }
+  if (s === "c" || s.includes("art") || s.includes("culture") || s.includes("kala") || s.includes("कला") || s.includes("संस्कृति")) {
+    return <SectionCCultureIcon className={className} {...props} />;
+  }
+  if (s.includes("psy") || s.includes("मनोविज्ञान") || s.includes("current") || s.includes("समसामयिक")) {
+    return <CardWeakAreasIcon className={className} {...props} />;
+  }
+  if (s === "e" || s.includes("english") || s.includes("अंग्रेजी")) {
+    return <SectionEEnglishIcon className={className} {...props} />;
+  }
+
+  return <SectionAGeographyIcon className={className} {...props} />;
 }

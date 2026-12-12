@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
-import path from "path";
-import { RAJASTHAN_GK_MASTER_SECTIONS } from "@/lib/constants/rajasthanGkMasterTopics";
+import {
+  SECOND_GRADE_SUBJECTS,
+  SECOND_GRADE_TOPICS,
+} from "@/lib/constants/secondGradeMasterSyllabus";
 import { DATA_PATHS } from "@/lib/dataPaths";
+import { resolveTopicFilePath } from "@/lib/pool/topicFileResolver";
 
 export const dynamic = "force-dynamic";
 
@@ -47,18 +50,6 @@ function loadLocalSetsData() {
 
 export async function GET() {
   try {
-    const gkTopicsDir = DATA_PATHS.gkTopicsDir;
-    const poolStateFile = DATA_PATHS.poolState;
-
-    let poolState: any = null;
-    if (fs.existsSync(poolStateFile)) {
-      try {
-        poolState = JSON.parse(fs.readFileSync(poolStateFile, "utf-8"));
-      } catch (err) {
-        console.error("Error reading pool-state.json:", err);
-      }
-    }
-
     const { sets: publishedSets, topicMap: masterToConvexMap } = loadLocalSetsData();
 
     // Reverse lookup: convexTopicId -> masterTopicId (number)
@@ -112,7 +103,7 @@ export async function GET() {
       }
     }
 
-    // Build topic overview for canonical GK sections only (A, B, C, D) — English (E) excluded
+    // Build topic overview across all 6 canonical subjects (Rajasthan GK A-D, English E, Indian Geography F)
     const topicsList: any[] = [];
     let grandPoolTotal = 0;
     let grandArchivedVariants = 0;
@@ -123,11 +114,22 @@ export async function GET() {
     let grandUniqueUsed = 0;
     const globalExamMap = new Map<string, number>();
 
-    const GK_SECTIONS = RAJASTHAN_GK_MASTER_SECTIONS.filter((s) => s.code !== "E");
+    // Build topic overview across all 9 canonical Second Grade subjects (Topics 1-100)
+    const ALL_SECTIONS = SECOND_GRADE_SUBJECTS.map((sub) => ({
+      code: sub.id,
+      id: sub.id,
+      titleHindi: sub.nameHindi,
+      titleEnglish: sub.name,
+      topics: SECOND_GRADE_TOPICS.filter((t) => t.subjectSlug === sub.slug).map((t) => ({
+        id: t.id,
+        name: t.name,
+        nameHindi: t.nameHindi,
+      })),
+    }));
+    const GK_SECTIONS = ALL_SECTIONS;
 
     for (const sec of GK_SECTIONS) {
       for (const top of sec.topics) {
-        const padId = String(top.id).padStart(2, "0");
         let poolCount = 0;
         let pyqCount = 0;
         let practiceCount = 0;
@@ -135,52 +137,49 @@ export async function GET() {
         let subtopics: Array<{ name: string; count: number }> = [];
         let unassignedCount = 0;
 
-        // Read local JSON file from data/questions/rajasthan-gk/
+        // Read local JSON file from its authoritative subject pool directory
         try {
-          if (fs.existsSync(gkTopicsDir)) {
-            const files = fs.readdirSync(gkTopicsDir);
-            const fileName = files.find((f) => (f === `topic_${padId}.json` || f.startsWith(`${padId}_`)) && f.endsWith(".json"));
-            if (fileName) {
-              const fileData = JSON.parse(fs.readFileSync(path.join(gkTopicsDir, fileName), "utf-8"));
-              const questions: any[] = fileData.questions || [];
-              const archivedVariants: any[] = fileData.archivedVariants || [];
-              poolCount = questions.length;
-              grandArchivedVariants += archivedVariants.length;
+          const resolvedFilePath = resolveTopicFilePath({ masterTopicId: top.id });
+          if (resolvedFilePath && fs.existsSync(resolvedFilePath)) {
+            const fileData = JSON.parse(fs.readFileSync(resolvedFilePath, "utf-8"));
+            const questions: any[] = Array.isArray(fileData) ? fileData : (fileData.questions || []);
+            const archivedVariants: any[] = Array.isArray(fileData?.archivedVariants) ? fileData.archivedVariants : [];
+            poolCount = questions.length;
+            grandArchivedVariants += archivedVariants.length;
 
-              for (const q of questions) {
-                // Exam / PYQ metadata extraction
-                const ex = q.exam || (q.meta && q.meta.exam);
-                const ref = q.reference || (q.meta && q.meta.reference);
-                let examName = typeof ex === "string" ? ex.trim() : "";
-                if (!examName && typeof ref === "string" && ref.includes("PYQ")) {
-                  examName = ref.replace("📌 PYQ —", "").trim();
-                }
-
-                if (examName) {
-                  pyqCount++;
-                  topicExamMap.set(examName, (topicExamMap.get(examName) || 0) + 1);
-                  globalExamMap.set(examName, (globalExamMap.get(examName) || 0) + 1);
-                } else {
-                  practiceCount++;
-                }
-
-                if (!allPublishedQuestionIds.has(String(q.id))) {
-                  unassignedCount++;
-                }
+            for (const q of questions) {
+              // Exam / PYQ metadata extraction
+              const ex = q.exam || (q.meta && q.meta.exam);
+              const ref = q.reference || (q.meta && q.meta.reference);
+              let examName = typeof ex === "string" ? ex.trim() : "";
+              if (!examName && typeof ref === "string" && ref.includes("PYQ")) {
+                examName = ref.replace("📌 PYQ —", "").trim();
               }
 
-              if (Array.isArray(fileData.subtopics) && fileData.subtopics.length > 0) {
-                subtopics = fileData.subtopics;
+              if (examName) {
+                pyqCount++;
+                topicExamMap.set(examName, (topicExamMap.get(examName) || 0) + 1);
+                globalExamMap.set(examName, (globalExamMap.get(examName) || 0) + 1);
               } else {
-                const srcMap = new Map<string, number>();
-                for (const q of questions) {
-                  const sName = q.sourceTopic || "सामान्य";
-                  srcMap.set(sName, (srcMap.get(sName) || 0) + 1);
-                }
-                subtopics = Array.from(srcMap.entries())
-                  .map(([name, count]) => ({ name, count }))
-                  .sort((a, b) => b.count - a.count);
+                practiceCount++;
               }
+
+              if (!allPublishedQuestionIds.has(String(q.id))) {
+                unassignedCount++;
+              }
+            }
+
+            if (Array.isArray(fileData.subtopics) && fileData.subtopics.length > 0) {
+              subtopics = fileData.subtopics;
+            } else {
+              const srcMap = new Map<string, number>();
+              for (const q of questions) {
+                const sName = q.sourceTopic || "सामान्य";
+                srcMap.set(sName, (srcMap.get(sName) || 0) + 1);
+              }
+              subtopics = Array.from(srcMap.entries())
+                .map(([name, count]) => ({ name, count }))
+                .sort((a, b) => b.count - a.count);
             }
           }
         } catch (err) {

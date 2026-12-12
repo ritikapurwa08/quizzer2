@@ -33,19 +33,16 @@ interface SubjectAccuracyChartProps {
 
 function getConciseSubjectName(name: string, nameHindi?: string): string {
   const text = (nameHindi || name).trim();
+  if (text.includes("विश्व") || text.includes("भारत का भूगोल")) return "विश्व व भारत भूगोल";
+  if (text.includes("अर्थव्यवस्था")) return "भारतीय अर्थ. व राजव्यवस्था";
+  if (text.includes("मनोविज्ञान")) return "शैक्षिक मनोविज्ञान";
+  if (text.includes("समसामयिक")) return "समसामयिक घटनाक्रम";
   if (text.includes("कला") && text.includes("संस्कृति")) return "कला संस्कृति";
-  if (text.includes("इतिहास")) return "इतिहास";
-  if (text.includes("राजव्यवस्था") || text.includes("प्रशासन")) return "राजव्यवस्था";
-  if (text.includes("सामान्य ज्ञान") || text.includes("राजस्थान का भूगोल")) return "राजस्थान का भूगोल";
-  if (text.includes("भूगोल")) return "भूगोल";
-  if (text.toLowerCase().includes("english")) return "English";
-  return text
-    .replace("राजस्थान ", "")
-    .replace("का ", "")
-    .replace("की ", "")
-    .replace("के ", "")
-    .replace("एवं ", "")
-    .trim();
+  if (text.includes("इतिहास")) return "राजस्थान इतिहास";
+  if (text.includes("राजव्यवस्था")) return "राजस्थान राजव्यवस्था";
+  if (text.includes("भूगोल")) return "राजस्थान भूगोल";
+  if (text.toLowerCase().includes("english")) return "English (Paper-II)";
+  return text;
 }
 
 export function SubjectAccuracyChart({ data }: SubjectAccuracyChartProps) {
