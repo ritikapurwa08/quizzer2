@@ -29,7 +29,7 @@ export const start = mutation({
       // String testSetId
     }
 
-    let questionsCount = testSet?.questionCount ?? args.totalQuestions ?? 20;
+    const questionsCount = testSet?.questionCount ?? args.totalQuestions ?? 20;
 
     // Configured duration or default 1 minute per question (minimum 10 minutes)
     const durationMinutes =
