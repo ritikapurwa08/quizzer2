@@ -607,22 +607,25 @@ pre {
   animation: wave-hand 2.2s ease-in-out infinite;
 }
 
-@keyframes marquee-rtl {
-  0%, 10% {
+@keyframes marquee-pingpong {
+  0%, 14% {
     transform: translate3d(0, 0, 0);
   }
-  100% {
-    transform: translate3d(-50%, 0, 0);
+  46%, 60% {
+    transform: translate3d(var(--marquee-distance, 0px), 0, 0);
+  }
+  92%, 100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-marquee-rtl {
-  animation: marquee-rtl var(--marquee-duration, 10s) linear infinite;
+  animation: marquee-pingpong var(--marquee-duration, 6s) ease-in-out infinite;
 }
 
 .marquee-mask-rtl {
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

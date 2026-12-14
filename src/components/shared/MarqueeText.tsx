@@ -11,13 +11,14 @@ interface MarqueeTextProps {
   className?: string;
   style?: React.CSSProperties;
   title?: string;
-  /** Scroll speed in pixels per second (default: 28px/s for smooth readability). */
+  /** Scroll speed in pixels per second (default: 32px/s). */
   speedPxPerSec?: number;
 }
 
 /**
- * Smooth continuous right-to-left scrolling text when content overflows its container.
- * Renders as clean static single-line text whenever it fits without overflowing.
+ * Smooth ping-pong horizontal scroll when text overflows its container:
+ * scrolls right-to-left only by (hidden overflow + ~5% cushion), pauses briefly,
+ * then glides smoothly back to the start. Static single-line when it fits.
  */
 export function MarqueeText({
   children,
@@ -25,14 +26,15 @@ export function MarqueeText({
   className,
   style,
   title,
-  speedPxPerSec = 28,
+  speedPxPerSec = 32,
 }: MarqueeTextProps) {
   const containerRef = useRef<HTMLElement | null>(null);
   const textRef = useRef<HTMLSpanElement | null>(null);
   const [scrollState, setScrollState] = useState<{
     overflows: boolean;
+    distancePx: number;
     durationSec: number;
-  }>({ overflows: false, durationSec: 10 });
+  }>({ overflows: false, distancePx: 0, durationSec: 5 });
 
   const measure = useCallback(() => {
     const container = containerRef.current;
@@ -41,22 +43,29 @@ export function MarqueeText({
 
     const availableWidth = container.clientWidth;
     const contentWidth = Math.ceil(textEl.getBoundingClientRect().width);
-    const overflows = availableWidth > 0 && contentWidth > availableWidth + 2;
+    const hiddenPx = contentWidth - availableWidth;
 
-    if (!overflows) {
-      setScrollState((prev) => (prev.overflows ? { overflows: false, durationSec: 10 } : prev));
+    if (availableWidth <= 0 || hiddenPx <= 2) {
+      setScrollState((prev) =>
+        prev.overflows ? { overflows: false, distancePx: 0, durationSec: 5 } : prev
+      );
       return;
     }
 
-    // pr-10 = 40px gap between seamless duplicate copies; 10% start pause at 0%
-    const cyclePx = contentWidth + 40;
-    const rawDuration = cyclePx / Math.max(12, speedPxPerSec) / 0.9;
-    const durationSec = Math.max(7, Number(rawDuration.toFixed(2)));
+    // Travel hidden overflow + ~5% extra edge breathing space (min 14px clear of right fade)
+    const cushionPx = Math.max(14, Math.round(availableWidth * 0.05));
+    const distancePx = -(hiddenPx + cushionPx);
+
+    // Forward leg takes 32% of keyframe cycle (14% -> 46%); reverse takes another 32% (60% -> 92%)
+    const oneWaySec = Math.abs(distancePx) / Math.max(16, speedPxPerSec);
+    const durationSec = Math.max(4.5, Number((oneWaySec / 0.32).toFixed(2)));
 
     setScrollState((prev) =>
-      prev.overflows && Math.abs(prev.durationSec - durationSec) < 0.25
+      prev.overflows &&
+      Math.abs(prev.distancePx - distancePx) <= 2 &&
+      Math.abs(prev.durationSec - durationSec) < 0.25
         ? prev
-        : { overflows: true, durationSec }
+        : { overflows: true, distancePx, durationSec }
     );
   }, [speedPxPerSec]);
 
@@ -97,27 +106,22 @@ export function MarqueeText({
       )}
     >
       <span
+        ref={textRef}
         className={cn(
-          "inline-flex items-center whitespace-nowrap will-change-transform",
+          "inline-block whitespace-nowrap pl-[1px] will-change-transform",
           scrollState.overflows &&
             "animate-marquee-rtl group-hover:[animation-play-state:paused] hover:[animation-play-state:paused]"
         )}
         style={
           scrollState.overflows
-            ? ({ "--marquee-duration": `${scrollState.durationSec}s` } as React.CSSProperties)
+            ? ({
+                "--marquee-distance": `${scrollState.distancePx}px`,
+                "--marquee-duration": `${scrollState.durationSec}s`,
+              } as React.CSSProperties)
             : undefined
         }
       >
-        <span className={cn("inline-flex items-center shrink-0 pl-[1px]", scrollState.overflows && "pr-10")}>
-          <span ref={textRef} className="inline-block shrink-0 whitespace-nowrap">
-            {children}
-          </span>
-        </span>
-        {scrollState.overflows && (
-          <span aria-hidden="true" className="inline-flex items-center shrink-0 pl-[1px] pr-10 whitespace-nowrap">
-            {children}
-          </span>
-        )}
+        {children}
       </span>
     </Tag>
   );
