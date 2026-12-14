@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { Play, CheckCircle2 } from "lucide-react";
 
 interface SetItem {
@@ -31,14 +32,17 @@ export function TopicSetsGrid({
           <Link
             key={set._id}
             href={isCompleted ? `/quiz/${set._id}?retake=true` : `/quiz/${set._id}`}
-            className="block focus-visible:outline-hidden"
+            className="block focus-visible:outline-hidden min-w-0"
           >
-            <Card className="flex flex-row items-center justify-between p-4 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md min-h-[4rem] select-none">
+            <Card className="flex flex-row items-center justify-between p-4 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md min-h-[4rem] select-none min-w-0">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-medium text-xs sm:text-sm transition-colors truncate text-foreground group-hover:text-primary font-hindi">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                  <MarqueeText
+                    as="h3"
+                    className="font-medium text-xs sm:text-sm transition-colors text-foreground group-hover:text-primary font-hindi"
+                  >
                     {set.name}
-                  </h3>
+                  </MarqueeText>
                   {set.subTopic && activeSubTopic === "all" && (
                     <span className="text-[10px] text-muted-foreground/80 bg-muted px-1.5 py-0.5 rounded font-hindi">
                       {set.subTopic}

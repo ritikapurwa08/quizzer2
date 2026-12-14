@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookOpen, ChevronRight, Layers, FileText } from "lucide-react";
@@ -92,16 +93,16 @@ export default function SubjectsPage() {
               {paper1Subjects.map((s) => {
                 const setCount = setCounts[s._id] ?? 0;
                 return (
-                  <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden">
-                    <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs">
+                  <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden min-w-0">
+                    <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs min-w-0">
                       <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
                         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground shrink-0 group-hover:bg-foreground group-hover:text-background transition-colors duration-200">
                           <SubjectSectionIcon codeOrSlug={s.slug || s.name} className="h-4.5 w-4.5 transition-colors" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-semibold text-xs sm:text-sm text-foreground transition-colors truncate font-hindi">
+                          <MarqueeText as="h3" className="font-semibold text-xs sm:text-sm text-foreground transition-colors font-hindi">
                             {getSubjectDisplayName(s)}
-                          </h3>
+                          </MarqueeText>
                           {setCount === 0 ? (
                             <p className="text-xs text-muted-foreground/60 mt-0.5">No sets yet</p>
                           ) : (
@@ -126,16 +127,16 @@ export default function SubjectsPage() {
                 {paper2Subjects.map((s) => {
                   const setCount = setCounts[s._id] ?? 0;
                   return (
-                    <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden">
-                      <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs">
+                    <Link key={s._id} href={`/subjects/${s._id}`} className="block focus-visible:outline-hidden min-w-0">
+                      <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-foreground/30 hover:shadow-xs transition-all group min-h-[3.5rem] rounded-md select-none shadow-xs min-w-0">
                         <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
                           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground shrink-0 group-hover:bg-foreground group-hover:text-background transition-colors duration-200">
                             <SubjectSectionIcon codeOrSlug={s.slug || s.name} className="h-4.5 w-4.5 transition-colors" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h3 className="font-semibold text-xs sm:text-sm text-foreground transition-colors truncate">
+                            <MarqueeText as="h3" className="font-semibold text-xs sm:text-sm text-foreground transition-colors">
                               {getSubjectDisplayName(s)}
-                            </h3>
+                            </MarqueeText>
                             {setCount === 0 ? (
                               <p className="text-xs text-muted-foreground/60 mt-0.5">No sets yet</p>
                             ) : (

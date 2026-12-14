@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { cn, formatScore } from "@/lib/utils";
 
 const resolvedSetNamesCache = new Map<string, string>();
@@ -114,12 +115,13 @@ export function ResultHistoryItem({
       <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-2.5 rounded-md border border-border bg-card hover:bg-muted/50 transition-all select-none shadow-xs">
         {/* Left Side: Title & Meta Info (Date only, clutter removed) */}
         <div className="min-w-0 flex-1 space-y-0.5">
-          <h4
-            className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors font-hindi leading-snug"
+          <MarqueeText
+            as="h4"
+            className="text-xs sm:text-sm font-semibold text-foreground group-hover:text-primary transition-colors font-hindi"
             title={finalTitle}
           >
             {finalTitle}
-          </h4>
+          </MarqueeText>
           <p className="text-[10.5px] sm:text-[11px] text-muted-foreground leading-tight">
             {formattedDate}
           </p>

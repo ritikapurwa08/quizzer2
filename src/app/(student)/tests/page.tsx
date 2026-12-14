@@ -19,6 +19,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { IndianGeographyTestsSection } from "@/components/tests/IndianGeographyTestsSection";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { EXTRA_CONVEX_IDS } from "@/lib/marathonSlugMap";
 
 const CET_SECTIONAL_SETS = [
@@ -129,9 +130,9 @@ export default function TestsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
           {CET_SECTIONAL_SETS.map((item, idx) => (
-            <Link key={item.id} href={`/quiz/${item.id}`} className="block focus-visible:outline-hidden">
-              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[5.5rem] select-none shadow-xs">
-                <div className="space-y-1">
+            <Link key={item.id} href={`/quiz/${item.id}`} className="block focus-visible:outline-hidden min-w-0">
+              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[5.5rem] select-none shadow-xs min-w-0">
+                <div className="space-y-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="flex h-5 w-5 items-center justify-center rounded-sm text-[11px] font-bold bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                       {idx + 1}
@@ -140,12 +141,15 @@ export default function TestsPage() {
                       {item.questions}
                     </span>
                   </div>
-                  <h4 className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
+                  <MarqueeText
+                    as="h4"
+                    className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors"
+                  >
                     {item.name}
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  </MarqueeText>
+                  <MarqueeText as="p" className="text-[11px] text-muted-foreground">
                     {item.section}
-                  </p>
+                  </MarqueeText>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-border/40 text-[11px] text-primary font-semibold">

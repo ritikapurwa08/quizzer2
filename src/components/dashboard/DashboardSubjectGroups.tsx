@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubjectCard } from "@/components/dashboard/SubjectCard";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 
 interface DashboardSubjectItem {
   _id: string;
@@ -36,17 +37,21 @@ export function DashboardSubjectGroups({
   sortedSubjects,
   setCounts,
 }: DashboardSubjectGroupsProps) {
-  const groups = useMemo(() => {
+  const { rajGroup, bottomGroups } = useMemo(() => {
     const rajasthan = sortedSubjects.filter((s) => RAJASTHAN_SLUGS.has(s.slug || ""));
     const indiaWorld = sortedSubjects.filter((s) => INDIA_WORLD_SLUGS.has(s.slug || ""));
     const psyEnglish = sortedSubjects.filter(
       (s) => !RAJASTHAN_SLUGS.has(s.slug || "") && !INDIA_WORLD_SLUGS.has(s.slug || "")
     );
-    return [
-      { id: "raj", label: "राजस्थान GK एवं समसामयिक (1–33)", items: rajasthan, cols: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" },
-      { id: "ind-world", label: "विश्व एवं भारत — भूगोल, अर्थव्यवस्था व राजव्यवस्था (34–44)", items: indiaWorld, cols: "grid-cols-1 sm:grid-cols-2" },
-      { id: "psy-eng", label: "शैक्षिक मनोविज्ञान एवं English Paper-II (45–100)", items: psyEnglish, cols: "grid-cols-1 sm:grid-cols-2" },
-    ].filter((g) => g.items.length > 0);
+    return {
+      rajGroup: rajasthan.length > 0
+        ? { id: "raj", label: "राजस्थान GK एवं समसामयिक (1–33)", items: rajasthan }
+        : null,
+      bottomGroups: [
+        { id: "ind-world", label: "विश्व एवं भारत — भूगोल, अर्थव्यवस्था व राजव्यवस्था (34–44)", items: indiaWorld },
+        { id: "psy-eng", label: "शैक्षिक मनोविज्ञान एवं English Paper-II (45–100)", items: psyEnglish },
+      ].filter((g) => g.items.length > 0),
+    };
   }, [sortedSubjects]);
 
   if (subjects === undefined) {
@@ -67,13 +72,16 @@ export function DashboardSubjectGroups({
 
   return (
     <div className="space-y-4">
-      {groups.map((grp) => (
-        <div key={grp.id} className="space-y-2 min-w-0">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-hindi">
-            {grp.label}
-          </h3>
-          <div className={`grid ${grp.cols} gap-3`}>
-            {grp.items.map((s) => (
+      {rajGroup && (
+        <div className="space-y-2 min-w-0">
+          <MarqueeText
+            as="h3"
+            className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-hindi"
+          >
+            {rajGroup.label}
+          </MarqueeText>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {rajGroup.items.map((s) => (
               <SubjectCard
                 key={s._id}
                 id={s._id}
@@ -84,7 +92,33 @@ export function DashboardSubjectGroups({
             ))}
           </div>
         </div>
-      ))}
+      )}
+
+      {bottomGroups.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-3 min-w-0">
+          {bottomGroups.map((grp) => (
+            <div key={grp.id} className="space-y-2 min-w-0">
+              <MarqueeText
+                as="h3"
+                className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-hindi"
+              >
+                {grp.label}
+              </MarqueeText>
+              <div className="grid grid-cols-2 gap-3">
+                {grp.items.map((s) => (
+                  <SubjectCard
+                    key={s._id}
+                    id={s._id}
+                    name={s.name}
+                    slug={s.slug}
+                    setCount={setCounts[s._id] ?? 0}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { ArrowRight } from "lucide-react";
 
 /**
@@ -102,16 +103,17 @@ export function ContinuePracticeCard() {
             <Link
               key={rec.testSetId}
               href={`/quiz/${rec.testSetId}`}
-              className="block group focus-visible:outline-hidden h-full"
+              className="block group focus-visible:outline-hidden h-full min-w-0"
             >
-              <Card className="rounded-md border border-border bg-card hover:border-border/80 p-4 transition-colors cursor-pointer space-y-2 h-full flex flex-col justify-center shadow-xs">
+              <Card className="rounded-md border border-border bg-card hover:border-border/80 p-4 transition-colors cursor-pointer space-y-2 h-full flex flex-col justify-center shadow-xs min-w-0">
                 {/* Line 1: Topic title in clean white text */}
-                <h3
-                  className="text-sm font-medium text-foreground group-hover:text-primary transition-colors font-hindi truncate"
+                <MarqueeText
+                  as="h3"
+                  className="text-sm font-medium text-foreground group-hover:text-primary transition-colors font-hindi"
                   title={cleanTitle}
                 >
                   {cleanTitle}
-                </h3>
+                </MarqueeText>
 
                 {/* Line 2: Minimal single-line hint */}
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

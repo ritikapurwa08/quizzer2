@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { ChevronRight, Globe, Layers } from "lucide-react";
 import { INDIAN_GEO_CONVEX_IDS } from "@/lib/indianGeoSlugMap";
 
@@ -97,8 +98,8 @@ export function IndianGeographyTestsSection() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {coreTopics.map((topic) => (
-            <Link key={topic.id} href={topic.href} className="block focus-visible:outline-hidden">
-              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[6rem] shadow-xs">
+            <Link key={topic.id} href={topic.href} className="block focus-visible:outline-hidden min-w-0">
+              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[6rem] shadow-xs min-w-0">
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="outline" className="text-[10px] text-primary border-primary/25 bg-primary/5">
@@ -108,9 +109,12 @@ export function IndianGeographyTestsSection() {
                       {topic.meta}
                     </span>
                   </div>
-                  <h3 className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors font-hindi line-clamp-2">
+                  <MarqueeText
+                    as="h3"
+                    className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors font-hindi"
+                  >
                     {topic.title}
-                  </h3>
+                  </MarqueeText>
                 </div>
                 <div className="flex items-center justify-between pt-2.5 mt-2 border-t border-border/40 text-[11px] text-primary font-semibold">
                   <span>View Practice Sets</span>
@@ -134,8 +138,8 @@ export function IndianGeographyTestsSection() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
           {BONUS_SETS.map((item, idx) => (
-            <Link key={item.id} href={`/quiz/${item.id}`} className="block focus-visible:outline-hidden">
-              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[5.5rem] select-none shadow-xs">
+            <Link key={item.id} href={`/quiz/${item.id}`} className="block focus-visible:outline-hidden min-w-0">
+              <Card className="p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group rounded-md flex flex-col justify-between min-h-[5.5rem] select-none shadow-xs min-w-0">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="flex h-5 w-5 items-center justify-center rounded-sm text-[11px] font-bold bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -145,10 +149,15 @@ export function IndianGeographyTestsSection() {
                       {item.questions} Qs
                     </span>
                   </div>
-                  <h4 className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1 font-hindi">
+                  <MarqueeText
+                    as="h4"
+                    className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors font-hindi"
+                  >
                     {item.name}
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground truncate">{item.section}</p>
+                  </MarqueeText>
+                  <MarqueeText as="p" className="text-[11px] text-muted-foreground">
+                    {item.section}
+                  </MarqueeText>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-border/40 text-[11px] text-primary font-semibold">

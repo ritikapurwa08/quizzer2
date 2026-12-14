@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Award, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { cn } from "@/lib/utils";
 
 export interface SubjectAccuracyItem {
@@ -133,8 +134,8 @@ export function SubjectAccuracyChart({ data }: SubjectAccuracyChartProps) {
                   />
 
                   {/* Content Overlay — Full Width, Crisp High-Contrast Text */}
-                  <div className="relative z-10 flex items-center justify-between w-full pointer-events-none">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative z-10 flex items-center justify-between w-full pointer-events-none min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <span
                         className={cn(
                           "h-2 w-2 rounded-full shrink-0",
@@ -147,11 +148,11 @@ export function SubjectAccuracyChart({ data }: SubjectAccuracyChartProps) {
                             : "bg-rose-500"
                         )}
                       />
-                      <span className="text-xs sm:text-sm font-medium text-foreground truncate font-sans">
+                      <MarqueeText as="span" className="text-xs sm:text-sm font-medium text-foreground font-sans min-w-0 flex-1">
                         {conciseName}
-                      </span>
+                      </MarqueeText>
                       {isAttempted && item.correct !== undefined && (
-                        <span className="text-[11px] text-muted-foreground hidden sm:inline tabular-nums">
+                        <span className="text-[11px] text-muted-foreground hidden sm:inline tabular-nums shrink-0">
                           ({item.correct}/{attempted} Qs)
                         </span>
                       )}

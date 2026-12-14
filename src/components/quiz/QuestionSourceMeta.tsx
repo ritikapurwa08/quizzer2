@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, Sparkles, BookOpen } from "lucide-react";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { cn, formatExamDisplay } from "@/lib/utils";
 
 export type CanonicalSourceType = "PYQ" | "AI_NEW";
@@ -208,12 +209,13 @@ export function QuestionSourceMeta({
           >
             ·
           </span>
-          <span
+          <MarqueeText
+            as="span"
             title={examReference}
-            className="min-w-0 truncate font-normal text-muted-foreground font-hindi"
+            className="min-w-0 flex-1 font-normal text-muted-foreground font-hindi"
           >
             {examReference}
-          </span>
+          </MarqueeText>
         </>
       )}
     </div>

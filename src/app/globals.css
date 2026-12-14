@@ -606,3 +606,28 @@ pre {
   transform-origin: 70% 70%;
   animation: wave-hand 2.2s ease-in-out infinite;
 }
+
+@keyframes marquee-rtl {
+  0%, 10% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-rtl {
+  animation: marquee-rtl var(--marquee-duration, 10s) linear infinite;
+}
+
+.marquee-mask-rtl {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-rtl {
+    animation: none !important;
+    transform: none !important;
+  }
+}

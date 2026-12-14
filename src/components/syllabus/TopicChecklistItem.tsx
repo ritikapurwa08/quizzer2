@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Circle, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SubjectSectionIcon } from "@/components/icons/QuizzerIcons";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import type { MasterTopicInfo } from "@/lib/pool/masterTopics";
 
 interface TopicChecklistItemProps {
@@ -53,9 +54,9 @@ export function TopicChecklistItem({
             <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-muted text-muted-foreground tabular-nums">
               {`#${topic.id.toString().padStart(2, "0")}`}
             </span>
-            <span className="text-[10.5px] font-medium text-muted-foreground flex items-center gap-1 truncate">
+            <span className="text-[10.5px] font-medium text-muted-foreground flex items-center gap-1 min-w-0 max-w-full">
               <SubjectSectionIcon codeOrSlug={topic.subjectHindi} className="h-3 w-3 shrink-0" />
-              <span>{topic.subjectHindi}</span>
+              <MarqueeText as="span">{topic.subjectHindi}</MarqueeText>
             </span>
             {isDone && (
               <Badge className="text-[9px] h-4 px-1.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-0 font-bold">
@@ -64,16 +65,18 @@ export function TopicChecklistItem({
             )}
           </div>
 
-          <h3
-            onClick={() => onToggle(topic.id)}
-            className={cn(
-              "text-xs sm:text-sm font-medium text-foreground leading-snug cursor-pointer font-hindi transition-colors truncate mt-0.5",
-              isDone && "line-through opacity-70"
-            )}
-            title={topic.nameHindi}
-          >
-            {topic.nameHindi}
-          </h3>
+          <div onClick={() => onToggle(topic.id)} className="cursor-pointer min-w-0 mt-0.5">
+            <MarqueeText
+              as="h3"
+              className={cn(
+                "text-xs sm:text-sm font-medium text-foreground font-hindi transition-colors",
+                isDone && "line-through opacity-70"
+              )}
+              title={topic.nameHindi}
+            >
+              {topic.nameHindi}
+            </MarqueeText>
+          </div>
         </div>
       </div>
 

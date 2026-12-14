@@ -7,6 +7,7 @@ import { useQuery } from "convex/react";
 
 import { BreadcrumbNav } from "@/components/shared/BreadcrumbNav";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -126,8 +127,8 @@ export default function SubjectDetailPage() {
               const displayBadgeNumber = typeof mId === "number" ? mId : index + 1;
 
               return (
-                <Link key={t._id} href={`/subjects/${subjectId}/${t._id}`} className="block focus-visible:outline-hidden">
-                  <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group min-h-[4rem] rounded-md select-none">
+                <Link key={t._id} href={`/subjects/${subjectId}/${t._id}`} className="block focus-visible:outline-hidden min-w-0">
+                  <Card className="flex flex-row items-center justify-between p-3.5 border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all group min-h-[4rem] rounded-md select-none min-w-0">
                     <div className="flex flex-row items-center gap-3 min-w-0 flex-1">
                       <span className="flex h-7 w-7 items-center justify-center rounded-sm text-xs font-semibold shrink-0 transition-all duration-200 bg-muted text-foreground group-hover:bg-foreground group-hover:text-background">
                         {isCompleted ? (
@@ -137,14 +138,15 @@ export default function SubjectDetailPage() {
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p
+                        <MarqueeText
+                          as="p"
                           className={cn(
-                            "font-medium text-xs sm:text-sm transition-colors truncate text-foreground group-hover:text-primary",
+                            "font-medium text-xs sm:text-sm transition-colors text-foreground group-hover:text-primary",
                             containsDevanagari(getTopicDisplayName(t)) && "font-hindi"
                           )}
                         >
                           {getTopicDisplayName(t)}
-                        </p>
+                        </MarqueeText>
 
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           {setCount === 0 ? (

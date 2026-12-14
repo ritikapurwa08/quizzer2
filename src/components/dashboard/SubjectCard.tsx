@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { MarqueeText } from "@/components/shared/MarqueeText";
 import { SECOND_GRADE_SUBJECTS } from "@/lib/constants/secondGradeMasterSyllabus";
 
 interface SubjectCardProps {
@@ -97,23 +98,33 @@ export function SubjectCard({ id, name, slug = "", setCount = 0 }: SubjectCardPr
 
         <div className="flex items-start justify-between gap-2 min-w-0">
           {def ? (
-            <div className="flex flex-col justify-center font-subject min-w-0" style={subjectStyle}>
-              <div className="flex items-baseline truncate">
-                <span className={`${accent.text} text-2xl sm:text-3xl font-extrabold leading-none tracking-tight`}>
+            <div className="flex flex-col justify-center font-subject min-w-0 flex-1" style={subjectStyle}>
+              <div className="flex items-baseline min-w-0 w-full overflow-visible">
+                <span className={`${accent.text} text-2xl sm:text-3xl font-extrabold leading-[1.18] pl-0.5 shrink-0`}>
                   {def.dropCapPrefix}
                 </span>
-                <span className="text-sm sm:text-base font-bold text-foreground tracking-tight ml-0.5 truncate">
+                <MarqueeText
+                  as="span"
+                  className="text-sm sm:text-base font-bold text-foreground tracking-tight ml-0.5 min-w-0 flex-1 leading-snug"
+                >
                   {def.dropCapRest}
-                </span>
+                </MarqueeText>
               </div>
-              <span className="text-[11px] font-medium text-muted-foreground leading-tight mt-0.5 tracking-tight truncate">
+              <MarqueeText
+                as="span"
+                className="text-[11px] font-medium text-muted-foreground leading-snug mt-0.5 tracking-tight pl-0.5"
+              >
                 {def.dropCapSub}
-              </span>
+              </MarqueeText>
             </div>
           ) : (
-            <span className="text-base font-bold text-foreground font-subject tracking-tight truncate" style={subjectStyle}>
+            <MarqueeText
+              as="span"
+              className="text-base font-bold text-foreground font-subject tracking-tight min-w-0 flex-1 leading-snug"
+              style={subjectStyle}
+            >
               {name}
-            </span>
+            </MarqueeText>
           )}
 
           <span className={`text-[10px] font-semibold font-subject px-1.5 py-0.5 rounded-md border shrink-0 ${accent.badge}`}>
