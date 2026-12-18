@@ -73,7 +73,7 @@ export function getOptionLabel(indexOrId?: number | string | null): string {
 }
 
 function isInstructionLine(line: string): boolean {
-  return /(?:सुमेलित|मिलान|कीजिए|कीजिये|करें|चुनिए|चुनिये|उत्तर|match|following|select|below|code|कूट|कोड|(?:को|से|with|and)\s*(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table))/i.test(line);
+  return /(?:सुमेलित|मिलान|मिला(?:एं|एँ|इए|इये)?|कीजिए|कीजिये|करें|चुनिए|चुनिये|चुनें|उत्तर|match|following|select|below|code|कूट|कोड|(?:को|से|with|and)\s*(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table))/i.test(line);
 }
 
 function isTableOrItemLine(line: string): boolean {
@@ -81,13 +81,13 @@ function isTableOrItemLine(line: string): boolean {
   if (!trimmed) return false;
 
   // Standalone markdown table lines
-  if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+  if (trimmed.startsWith("|")) {
     return true;
   }
 
-  // Standalone list/table header: e.g. "सूची-I सूची-II", "तालिका-I तालिका-II", "सारणी-1 सारणी-2", "List-I List-II", "Column A"
+  // Standalone list/table header: e.g. "सूची-I", "सूची‑I (स्थान)", "सूची-I सूची-II", "List-I List-II"
   // but NOT instruction sentences like "सूची-I को सूची-II से सुमेलित कीजिए"
-  if (/(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:I{1,3}|[12]|[AB]|\u0967|\u0968)\b/i.test(trimmed)) {
+  if (/(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:I{1,3}|[12]|[AB]|\u0967|\u0968)\b/i.test(trimmed)) {
     if (!isInstructionLine(trimmed)) {
       return true;
     }
@@ -140,16 +140,29 @@ export function cleanQuestionPrompt(text: string, type?: string): string {
     }
     const promptResult = promptLines.join("\n").trim();
     if (promptResult) return promptResult;
+
+    // Fallback: if question started directly with a table/list header, find trailing instruction line
+    const trailingInstr = lines
+      .map((l) => l.trim())
+      .filter((l) => l && !isTableOrItemLine(l) && isInstructionLine(l));
+    if (trailingInstr.length > 0) {
+      return trailingInstr.join("\n");
+    }
+    if (type === "match_following") {
+      return containsDevanagari(text)
+        ? "नीचे दी गई सूची-I को सूची-II से सुमेलित कीजिए तथा सही विकल्प चुनें:"
+        : "Match List-I with List-II and choose the correct option:";
+    }
   }
 
   // Handle single-line run-on questions: extract prompt up to table headers / first item markers
-  const headerCut = text.search(/[-–—:]\s*(?:(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)|(?:\([a-zA-Z0-9\u0900-\u097f]+\)|[0-9a-zA-Z\u0905\u092c\u0938\u0926][.)\-:]))/i);
+  const headerCut = text.search(/[-–—\u2011:]\s*(?:(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)|(?:\([a-zA-Z0-9\u0900-\u097f]+\)|[0-9a-zA-Z\u0905\u092c\u0938\u0926][.)\-:\u2011]))/i);
   if (headerCut > 15) {
-    const candidate = text.slice(0, headerCut).trim().replace(/[-–—:]\s*$/, '').trim();
+    const candidate = text.slice(0, headerCut).trim().replace(/[-–—\u2011:]\s*$/, '').trim();
     if (candidate) return candidate.endsWith(':') || candidate.endsWith('।') || candidate.endsWith('?') ? candidate : `${candidate} :`;
   }
 
-  const promptEndM = text.match(/(?:सुमेलित\s*(?:कीजिए|कीजिये|करें)|मिलान\s*(?:कीजिए|कीजिये|करें)|(?:सही\s*(?:उत्तर|विकल्प)\s*का\s*(?:चयन|चुनाव)\s*(?:कीजिए|कीजिये|करें|चुनिए|चुनिये))|(?:उपयुक्त\s*उत्तर\s*(?:का\s*चयन\s*कीजिए|का\s*चयन\s*कीजिये|चुनें|चुनिए|चुनिये))|(?:उत्तर\s*(?:दें|दीजिए|दीजिये|चुनिए|चुनिये)))\s*[:\-–—\s]*/i);
+  const promptEndM = text.match(/(?:सुमेलित\s*(?:कीजिए|कीजिये|करें)|मिलान\s*(?:कीजिए|कीजिये|करें)|मिला(?:एं|एँ|इए|इये)|(?:सही\s*(?:उत्तर|विकल्प)\s*का\s*(?:चयन|चुनाव)\s*(?:कीजिए|कीजिये|करें|चुनिए|चुनिये))|(?:उपयुक्त\s*उत्तर\s*(?:का\s*चयन\s*कीजिए|का\s*चयन\s*कीजिये|चुनें|चुनिए|चुनिये))|(?:उत्तर\s*(?:दें|दीजिए|दीजिये|चुनिए|चुनिये)))\s*[:\-–—\u2011\s]*/i);
   if (promptEndM && promptEndM.index !== undefined) {
     const candidate = text.slice(0, promptEndM.index + promptEndM[0].length).trim().replace(/[-–—:]\s*$/, '').trim();
     if (candidate) return candidate.endsWith(':') || candidate.endsWith('।') || candidate.endsWith('?') ? candidate : `${candidate} :`;

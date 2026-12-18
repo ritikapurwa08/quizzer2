@@ -71,6 +71,19 @@ function filterProgressiveMarkers(
   return markers;
 }
 
+const LIST_HEADER_FRAGMENT_REGEX =
+  /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:[12]|I{1,2}|[AB])(?:\s*\((?![a-eA-E1-8\u0905-\u0926ivxlcIVXLC]\))[^)]+\))?/gi;
+
+export function stripListHeaderArtifacts(input: string): string {
+  return String(input || "")
+    .replace(LIST_HEADER_FRAGMENT_REGEX, " ")
+    .replace(/(?:सही\s*मिलान\s*(?:का\s*चयन\s*कीजिए|चुनिए|चुनें)|नीचे\s*दिए\s*गए\s*(?:कूट|विकल्प)[\s\S]*$|कूट\s*[:\-–—\u2011]?[\s\S]*$|\b\d{2,4}\s*YCT\b)/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\-–—\u2011:]\s*/, "")
+    .replace(/[\-–—\u2011:]\s*$/, "")
+    .trim();
+}
+
 export function extractMatchQuestionData(rawText: string): ExtractedMatch | null {
   if (!rawText) return null;
   const text = rawText.trim();
@@ -82,28 +95,55 @@ export function extractMatchQuestionData(rawText: string): ExtractedMatch | null
 
   // If text is a statement evaluation question and lacks explicit match table headers, it is NOT a match question
   const hasExplicitMatchHeader =
-    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)|(?:सुमेलित\s*(?:करें|कीजिए|कीजिये|किजीए)|मिलान\s*(?:करें|कीजिए|कीजिये|किजीए))/iu.test(
+    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)|(?:सुमेलित\s*(?:करें|कीजिए|कीजिये|किजीए)|मिलान\s*(?:करें|कीजिए|कीजिये|किजीए))/iu.test(
       text
     );
   if (STATEMENT_EVALUATION_REGEX.test(text) && !hasExplicitMatchHeader) {
     return null;
   }
 
-  // Mask out headers like सूची-1, सूची-2, तालिका-1, तालिका-2, सारणी-1, List-1, etc.
-  // Note: ensure parenthesized group does not swallow single-marker letters like (a) or (i)
-  const masked = text.replace(
-    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:[12]|I{1,2}|[AB])(?:\s*\((?![a-eA-E1-8\u0905-\u0926ivxlcIVXLC]\))[^\)]+\))?/gi,
-    (m) => " ".repeat(m.length)
-  );
+  // Strip trailing option/code prompts ONLY when at bottom (i.e. no सूची-I/List-I section follows below it)
+  const tailPromptRegex =
+    /\n\s*(?:कोड\s*[:\-–—\u2011]|कूट\s*[:\-–—\u2011]|(?:इनमें|निम्न)\s*से\s*कौन[\s\-–—\u2011]*सा\s*(?:कोड|कूट)|नीचे\s*दिए\s*गए\s*(?:कूट|विकल्प)|Choose\s+the\s+(?:most\s+)?appropriate|Select\s+the\s+correct)/gi;
+  let preText = text;
+  let tm: RegExpExecArray | null;
+  while ((tm = tailPromptRegex.exec(text)) !== null) {
+    const rest = text.slice(tm.index);
+    const hasListSectionAfter =
+      /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:I{1,2}|[12]|[AB])/i.test(rest);
+    if (!hasListSectionAfter) {
+      preText = text.slice(0, tm.index);
+      break;
+    }
+  }
+
+  // Mask out headers (सूची-I/II) AND inline parenthesized code series like (अ, ब, स, द) or (A-B-C-D) before scanning markers
+  const masked = preText
+    .replace(LIST_HEADER_FRAGMENT_REGEX, (m) => " ".repeat(m.length))
+    .replace(
+      /\((?:[a-fA-F1-8\u0905\u092c\u0938\u0926\u0915-\u0918](?:\s*[,/\-–—\u2011]\s*[a-fA-F1-8\u0905\u092c\u0938\u0926\u0915-\u0918])+)\)/g,
+      (m) => " ".repeat(m.length)
+    );
+
+  // Find explicit List-II / सूची-II divider AFTER any List-I items (not inside top instruction line)
+  const rightDividerRegex =
+    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:2|II|B)(?:\s*\((?![a-eA-E1-8\u0905-\u0926ivxlcIVXLC]\))[^)]+\))?(?!\s*(?:से|के\s*साथ|में|को|with|and))/gi;
+  let rightDividerMatch: RegExpExecArray | null = null;
+  let rm: RegExpExecArray | null;
+  while ((rm = rightDividerRegex.exec(preText)) !== null) {
+    // Only treat as divider if there is at least one character/item before it or after instruction
+    rightDividerMatch = rm;
+  }
+  const splitIdx = rightDividerMatch && rightDividerMatch.index > 15 ? rightDividerMatch.index : -1;
 
   // Regex to find markers:
-  // 1. Bracketed markers: (1..8), (a..e), (अ..द), (i..viii), (I..VIII)
+  // 1. Strict bracketed markers (never glued to digits like 19(1) and never multi-letter acronyms like (ACC))
   // 2. Letter markers: अ., ब., स., द., a., b., c., d.
-  // 3. Digit markers: 1..8 ONLY (never multi-digit numbers like 921.)
-  // 4. Roman numeral markers: i., ii., iii., iv., I., II., III., IV.
-  // 5. Bare digit marker: 1..5 followed by space and Devanagari text
+  // 3. Digit markers: 1..8
+  // 4. Strict Roman numeral markers: i..viii, I..VIII
+  // 5. Bare digit marker after newline: 1..5 followed by space and non-punctuation text
   const markerRegex =
-    /(?:\(([1-8ivxlcIVXLCa-eA-E\u0905\u092c\u0938\u0926\u0915-\u0918\u0967-\u096f]+)\)|(?<=^|\s|[\n\r:\-–—[(])([a-eA-E\u0905\u092c\u0938\u0926\u0915-\u0918])[.)\-:]|(?<=^|\s|[\n\r:\-–—[(])([1-8\u0967-\u096f])[.)\-:]|(?<=^|\s|[\n\r:\-–—[(])((?:[ivxlc]{1,4}|[IVXLC]{1,4}))[.)\-:]|(?<=^|\s|[\n\r:\-–—[(])([1-5])\s+(?=[\u0900-\u097f]))/gu;
+    /(?:(?<![0-9A-Za-z\u0900-\u097f])\((?:([1-8\u0967-\u096f]|i{1,3}|iv|vi{0,3}|I{1,3}|IV|VI{0,3}|[a-fA-F\u0905\u092c\u0938\u0926\u0915-\u0918]))\)|(?<=^|\s|[\n\r])([a-fA-F\u0905\u092c\u0938\u0926\u0915-\u0918])(?:[.):]|[\-\u2011](?!\d))|(?<=^|\s|[\n\r])([1-8\u0967-\u096f])[.)\-:\u2011]|(?<=^|\s|[\n\r])((?:i{1,3}|iv|vi{0,3}|I{1,3}|IV|VI{0,3}))[.)\-:\u2011]|(?<=^|\n|\r)([1-5])\s+(?=[^\s\-–—]))/gu;
 
   const markers: Array<{ token: string; id: string; index: number; length: number }> = [];
   let m: RegExpExecArray | null;
@@ -118,102 +158,120 @@ export function extractMatchQuestionData(rawText: string): ExtractedMatch | null
 
   if (markers.length < 4) return null;
 
-  // Extract raw items between markers
-  const rawItems: Array<{ id: string; text: string }> = [];
+  // Extract raw items between markers, using masked string boundaries to drop headers cleanly
+  const rawItems: Array<{ id: string; text: string; index: number }> = [];
   for (let i = 0; i < markers.length; i++) {
     const cur = markers[i];
     const next = markers[i + 1];
-    let content = next ? text.slice(cur.index + cur.length, next.index) : text.slice(cur.index + cur.length);
-    content = content
+    const rawSlice = next ? masked.slice(cur.index + cur.length, next.index) : masked.slice(cur.index + cur.length);
+    let content = rawSlice
       .replace(
-        /(?:[\s\-–—]+(?:कूट|कोड|codes?)|(?<!त्रि|चित्र)(?:कूट|कोड)\s*[:\-–—]|नीचे\s*दिए\s*गए|निम्न\s*में\s*से|उपयुक्त\s*(?:उत्तर|विकल्प)|सही\s*(?:उत्तर|विकल्प)\s*का\s*चयन|Choose\s+the\s+(?:most\s+)?appropriate\s+answer|Choose\s+the\s+correct\s+answer|Select\s+the\s+correct\s+(?:option|code)|from\s+the\s+options\s+given\s+below|1\s*,\s*2\s*,\s*3\s*,\s*4|[अa]\s*,\s*[बb]\s*,\s*[सc]\s*,\s*[दd])[\s\S]*$/i,
+        /(?:[\s\-–—\u2011]+(?:कूट|कोड|codes?)|(?<!त्रि|चित्र)(?:कूट|कोड)\s*[:\-–—\u2011]|(?:इनमें|निम्न)\s*से\s*कौन[\s\-–—\u2011]*सा\s*(?:कोड|कूट)|नीचे\s*दिए\s*गए|निम्न\s*में\s*से|उपयुक्त\s*(?:उत्तर|विकल्प)|सही\s*(?:उत्तर|विकल्प)\s*का\s*चयन|सही\s*मिलान\s*का\s*चयन|Choose\s+the\s+(?:most\s+)?appropriate\s+answer|Choose\s+the\s+correct\s+answer|Select\s+the\s+correct\s+(?:option|code)|from\s+the\s+options\s+given\s+below|1\s*,\s*2\s*,\s*3\s*,\s*4|[अa]\s*,\s*[बb]\s*,\s*[सc]\s*,\s*[दd])[\s\S]*$/i,
         ""
       )
       .trim();
-    content = content.replace(/^[\-–—:]\s*/, "").replace(/[\-–—:]\s*$/, "").trim();
+    content = stripListHeaderArtifacts(content);
     if (content) {
-      rawItems.push({ id: cur.id, text: content });
+      rawItems.push({ id: cur.id, text: content, index: cur.index });
     }
   }
 
   if (rawItems.length < 4) return null;
 
-  // Determine if interleaved (alternating IDs) or sequential
+  // Determine if interleaved (alternating IDs) or sequential, respecting explicit List-II divider when present
   const isDigit = (id: string) => /^[0-9\u0967-\u096f]+$/.test(id);
   const isDevLetter = (id: string) => /^[\u0905\u092c\u0938\u0926\u0915-\u0918]$/.test(id);
   const isEngLetter = (id: string) => /^[a-eA-E]$/.test(id);
-  const isRoman = (id: string) => /^(?:[ivxlc]+|[IVXLC]+)$/.test(id);
 
   let leftItems: Array<{ id: string; text: string }> = [];
   let rightItems: Array<{ id: string; text: string }> = [];
 
-  const type0 = isDigit(rawItems[0].id)
-    ? "digit"
-    : isDevLetter(rawItems[0].id)
-    ? "dev"
-    : isEngLetter(rawItems[0].id)
-    ? "eng"
-    : "roman";
-  const type1 = isDigit(rawItems[1].id)
-    ? "digit"
-    : isDevLetter(rawItems[1].id)
-    ? "dev"
-    : isEngLetter(rawItems[1].id)
-    ? "eng"
-    : "roman";
-
-  if (type0 !== type1 && rawItems.length % 2 === 0) {
-    // Interleaved alternating list
-    for (let i = 0; i < rawItems.length; i += 2) {
-      leftItems.push(rawItems[i]);
-      rightItems.push(rawItems[i + 1]);
+  if (splitIdx > 0) {
+    const beforeDivider = rawItems.filter((it) => it.index < splitIdx);
+    const afterDivider = rawItems.filter((it) => it.index > splitIdx);
+    if (beforeDivider.length >= 2 && afterDivider.length >= 2) {
+      leftItems = beforeDivider.map(({ id, text: t }) => ({ id, text: t }));
+      rightItems = afterDivider.map(({ id, text: t }) => ({ id, text: t }));
     }
-  } else {
-    // Only allow sequential split in half IF there is an explicit match header or match keyword!
-    const hasExplicitMatchIndicator =
-      /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)|(?:सुमेलित|मिलान|मिलाएं|मिलाइये|मिलाइए)/i.test(
-        text
-      );
-    if (!hasExplicitMatchIndicator) {
-      return null;
-    }
+  }
 
-    const half = Math.floor(rawItems.length / 2);
-    leftItems = rawItems.slice(0, half);
-    rightItems = rawItems.slice(half);
+  if (leftItems.length === 0 || rightItems.length === 0) {
+    const type0 = isDigit(rawItems[0].id)
+      ? "digit"
+      : isDevLetter(rawItems[0].id)
+      ? "dev"
+      : isEngLetter(rawItems[0].id)
+      ? "eng"
+      : "roman";
+    const type1 = isDigit(rawItems[1].id)
+      ? "digit"
+      : isDevLetter(rawItems[1].id)
+      ? "dev"
+      : isEngLetter(rawItems[1].id)
+      ? "eng"
+      : "roman";
+
+    if (type0 !== type1 && rawItems.length % 2 === 0) {
+      // Interleaved alternating list
+      for (let i = 0; i < rawItems.length; i += 2) {
+        leftItems.push({ id: rawItems[i].id, text: rawItems[i].text });
+        rightItems.push({ id: rawItems[i + 1].id, text: rawItems[i + 1].text });
+      }
+    } else {
+      const hasExplicitMatchIndicator =
+        /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)|(?:सुमेलित|मिलान|मिलाएं|मिलाइये|मिलाइए)/i.test(
+          text
+        );
+      if (!hasExplicitMatchIndicator) {
+        return null;
+      }
+
+      const half = Math.floor(rawItems.length / 2);
+      leftItems = rawItems.slice(0, half).map(({ id, text: t }) => ({ id, text: t }));
+      rightItems = rawItems.slice(half).map(({ id, text: t }) => ({ id, text: t }));
+    }
   }
 
   if (leftItems.length < 2 || rightItems.length < 2) return null;
 
-  // Extract Titles from header part (before first marker)
+  // Extract Titles from full text first (handles parenthesized List-I/List-II headers sitting between lists)
   const headerPart = text.slice(0, markers[0].index).trim();
 
   let leftTitle = "सूची – I";
   let rightTitle = "सूची – II";
 
-  // 1. Parenthesized headers: e.g. सूची-1(पशुधन)सूची-2(नस्ल) or तालिका-I (भौतिक आकृति)...
-  const parenM = headerPart.match(
-    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)\s*\(([^)]+)\).*?(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:2|II|B)\s*\(([^)]+)\)/i
+  const headerSearchSource = text;
+
+  const STOP_TITLE_WORDS = new Set([
+    "को", "से", "के", "का", "की", "व", "एवं", "और", "तथा", "में", "पर", "या", "तब", "अ", "ब",
+    "दी", "दिए", "दिये", "दिया", "गई", "गए", "गये", "सूचीबद्ध", "लिखे", "दिए",
+    "and", "with", "to", "from", "in", "of", "the", "a", "i", "given", "shown", "listed",
+  ]);
+  const isBogusTitleWord = (w: string) => STOP_TITLE_WORDS.has(w.toLowerCase()) || w.length < 2;
+
+  // 1. Parenthesized headers: e.g. सूची-1(पशुधन) सूची-2(नस्ल)
+  const parenM = headerSearchSource.match(
+    /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)\s*\(([^)]+)\)[\s\S]*?(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:2|II|B)\s*\(([^)]+)\)/i
   );
   if (parenM) {
     const isEng = /List|Column|Table/i.test(parenM[0]);
     leftTitle = (isEng ? "List – I" : "सूची – I") + " (" + parenM[1].trim() + ")";
     rightTitle = (isEng ? "List – II" : "सूची – II") + " (" + parenM[2].trim() + ")";
   } else {
-    // 2. Direct title format: e.g. -सूची-1 प्राणी प्रतीक सूची-II जिला
-    const directM = headerPart.match(
-      /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)\s+([^\s:]+).*?(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:2|II|B)\s+([^\s:]+)/i
+    // 2. Direct title format (only from standalone header lines, never from instruction postpositions like "को/से")
+    const directM = headerSearchSource.match(
+      /(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)\s+([^\s:]+)[\s\S]*?(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:2|II|B)\s+([^\s:]+)/i
     );
-    if (directM) {
+    if (directM && !isBogusTitleWord(directM[1].trim()) && !isBogusTitleWord(directM[2].trim())) {
       leftTitle = "सूची – I (" + directM[1].trim() + ")";
       rightTitle = "सूची – II (" + directM[2].trim() + ")";
     } else {
-      // 3. Plain noun pair: e.g. -पशु नस्ल or -कुप्रथा सर्वप्रथम रोक लगाने वाली रियासत
-      const dashM = headerPart.match(/[-–—:]\s*([\u0900-\u097f\w\s]+?)\s{1,3}([\u0900-\u097f\w\s]+)$/);
+      // 3. Plain noun pair: e.g. -पशु नस्ल
+      const dashM = headerPart.match(/[-–—\u2011:]\s*([\u0900-\u097f\w\s]+?)\s{1,3}([\u0900-\u097f\w\s]+)$/);
       if (dashM && !dashM[1].includes("कीजिए") && !dashM[1].includes("सुमेलित")) {
         const t1 = dashM[1].trim();
         const t2 = dashM[2].trim();
-        if (t1 && t2 && t1.length < 25 && t2.length < 35) {
+        if (t1 && t2 && t1.length < 25 && t2.length < 35 && !isBogusTitleWord(t1) && !isBogusTitleWord(t2)) {
           leftTitle = t1;
           rightTitle = t2;
         }
@@ -315,7 +373,7 @@ export function extractSequenceQuestionData(rawText: string): {
  */
 export function enrichQuestionStructure(q: any): any {
   if (!q) return q;
-  let meta = { ...(q.meta || {}) };
+  const meta = { ...(q.meta || {}) };
   const rawText = meta.rawQuestionText || q.questionText || q.question || "";
   let type = q.type || "mcq";
   let questionText = q.questionText || q.question || rawText;
@@ -371,14 +429,20 @@ export function enrichQuestionStructure(q: any): any {
     }
   }
 
-  // 3. Statement MCQ Quality Gate Guard
-  // Questions with statement evaluation options ('1 और 2 सही हैं', 'a और d', 'केवल 1') or corrupted meta
-  // MUST NEVER be treated as match questions! Revert immediately to pure MCQ.
+  // 3. Statement MCQ & Wrong-Pair MCQ Quality Gate Guard
+  // Questions with statement evaluation options ('1 और 2 सही हैं', 'a और d', 'केवल 1') or mismatch pair options
+  // MUST NEVER be treated as match_following tables! Revert immediately to pure MCQ.
+  const isMismatchPairMcq =
+    /(?:कौन[\s\-–—\u2011]*सा\s*(?:युग्म|जोड़ा)\s*(?:सही\s*)?(?:सुमेलित\s*)?नहीं|सुमेलित\s*नहीं\s*है)/i.test(rawText) &&
+    Array.isArray(q.options) &&
+    q.options.some((o: unknown) => /[\u2013\u2014\-–:]\s*[\u0900-\u097fA-Za-z]/.test(String(o || "")));
+
   const isStatementMcq =
     isStatementOptions(q.options) ||
+    isMismatchPairMcq ||
     hasCorruptedMatchMeta(meta) ||
     (STATEMENT_EVALUATION_REGEX.test(rawText) &&
-      !/(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—:\s]*(?:1|I|A)|(?:सुमेलित\s*(?:करें|कीजिए|कीजिये)|मिलान\s*(?:करें|कीजिए|कीजिये))/iu.test(
+      !/(?:सूची|तालिका|सारणी|स्तंभ|कॉलम|List|Column|Table)\s*[-–—\u2011:\s]*(?:1|I|A)|(?:सुमेलित\s*(?:करें|कीजिए|कीजिये)|मिलान\s*(?:करें|कीजिए|कीजिये))/iu.test(
         rawText
       ));
 
@@ -404,6 +468,15 @@ export function enrichQuestionStructure(q: any): any {
   }
 
   // 4. Match Question Check
+  const sanitizeListItems = (items: unknown[]) =>
+    items.map((it) => {
+      if (typeof it === "object" && it !== null) {
+        const obj = it as Record<string, unknown>;
+        return { ...obj, text: stripListHeaderArtifacts(String(obj.text ?? obj.value ?? "")) };
+      }
+      return stripListHeaderArtifacts(String(it ?? ""));
+    });
+
   const hasExistingMatchMeta = Boolean(meta.left && meta.left.length >= 2 && meta.right && meta.right.length >= 2);
   const isMatchCandidate =
     hasExistingMatchMeta ||
@@ -415,6 +488,8 @@ export function enrichQuestionStructure(q: any): any {
   if (isMatchCandidate && !SEQUENCE_KEYWORDS_REGEX.test(rawText)) {
     if (hasExistingMatchMeta) {
       type = "match_following";
+      meta.left = sanitizeListItems(meta.left);
+      meta.right = sanitizeListItems(meta.right);
     } else {
       const extractedMatch = extractMatchQuestionData(rawText);
       if (extractedMatch && extractedMatch.left.length >= 2 && extractedMatch.right.length >= 2) {
