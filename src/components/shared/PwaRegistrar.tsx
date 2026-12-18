@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { NetworkStatusBanner } from "./NetworkStatusBanner";
-import { PwaInstallPrompt } from "./PwaInstallPrompt";
 
 export function PwaRegistrar() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
@@ -78,7 +77,6 @@ export function PwaRegistrar() {
   return (
     <>
       <NetworkStatusBanner />
-      <PwaInstallPrompt />
 
       {showUpdateToast && (
         <div className="fixed top-4 right-4 z-50 max-w-sm rounded-xl bg-zinc-900 border border-sky-500/40 p-3.5 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
